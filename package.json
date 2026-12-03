@@ -14,7 +14,12 @@
     "type-check": "npm run type-check --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:generate": "prisma generate --schema db/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema db/schema.prisma",
+    "db:seed": "npm run db:seed --workspace=@clearledger/api",
+    "db:setup": "npm run db:generate && npm run db:migrate && npm run db:seed",
+    "db:setup:docker": "docker compose exec -T api npm run db:setup"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
@@ -23,7 +28,14 @@
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^15.14.0",
     "prettier": "^3.4.2",
+    "prisma": "^6.19.3",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.3"
+    }
   }
 }

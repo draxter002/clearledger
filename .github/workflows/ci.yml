@@ -7,6 +7,22 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clearledger
+          POSTGRES_PASSWORD: clearledger
+          POSTGRES_DB: clearledger
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U clearledger -d clearledger"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://clearledger:clearledger@localhost:5432/clearledger
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,6 +30,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run db:setup
       - run: npm run lint
       - run: npm run format:check
       - run: npm run type-check

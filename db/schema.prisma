@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN   @map("admin")
+  ANALYST @map("analyst")
+  AUDITOR @map("auditor")
+
+  @@map("user_role")
+}
+
+enum BusinessStatus {
+  DRAFT    @map("draft")
+  PENDING  @map("pending")
+  ACTIVE   @map("active")
+  REJECTED @map("rejected")
+
+  @@map("business_status")
+}
+
+enum TaxIdType {
+  EIN   @map("ein")
+  VAT   @map("vat")
+  GSTIN @map("gstin")
+  OTHER @map("other")
+
+  @@map("tax_id_type")
+}
+
+enum ScreeningRunType {
+  INITIAL    @map("initial")
+  MONITORING @map("monitoring")
+  MANUAL     @map("manual")
+
+  @@map("screening_run_type")
+}
+
+enum ScreeningCategory {
+  SANCTIONS     @map("sanctions")
+  PEP           @map("pep")
+  ADVERSE_MEDIA @map("adverse_media")
+
+  @@map("screening_category")
+}
+
+enum RiskDecision {
+  AUTO_APPROVE @map("auto_approve")
+  REVIEW       @map("review")
+  ESCALATE     @map("escalate")
+
+  @@map("risk_decision")
+}
+
+enum CaseStatus {
+  OPEN                 @map("open")
+  IN_REVIEW            @map("in_review")
+  AWAITING_INFORMATION @map("awaiting_information")
+  ESCALATED            @map("escalated")
+  RESOLVED             @map("resolved")
+  CLOSED               @map("closed")
+
+  @@map("case_status")
+}
+
+enum CasePriority {
+  LOW      @map("low")
+  MEDIUM   @map("medium")
+  HIGH     @map("high")
+  CRITICAL @map("critical")
+
+  @@map("case_priority")
+}
+
+model User {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String        @unique @db.Text
+  passwordHash  String?       @map("password_hash") @db.Text
+  role          UserRole      @default(ANALYST)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  assignedCases Case[]        @relation("CaseAssignee")
+  comments      CaseComment[] @relation("CaseCommentAuthor")
+  auditEvents   AuditEvent[]  @relation("AuditActor")
+
+  @@map("users")
+}
+
+model Business {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  legalName       String           @map("legal_name") @db.Text
+  country         String           @db.Char(2)
+  taxId           String           @map("tax_id") @db.Text
+  taxIdType       TaxIdType        @default(OTHER) @map("tax_id_type")
+  industry        String           @db.Text
+  website         String?          @db.Text
+  incorporatedOn  DateTime?        @map("incorporated_on") @db.Date
+  status          BusinessStatus   @default(DRAFT)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  owners          Owner[]
+  screeningRuns   ScreeningRun[]
+  riskAssessments RiskAssessment[]
+  cases           Case[]
+
+  @@unique([country, taxId], map: "businesses_country_tax_id_key")
+  @@index([legalName(ops: raw("gin_trgm_ops"))], type: Gin, map: "businesses_legal_name_trgm_idx")
+  @@map("businesses")
+}
+
+model Owner {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId    String    @map("business_id") @db.Uuid
+  parentOwnerId String?   @map("parent_owner_id") @db.Uuid
+  name          String    @db.Text
+  dob           DateTime? @db.Date
+  nationality   String?   @db.Char(2)
+  ownershipPct  Decimal   @map("ownership_pct") @db.Decimal(5, 2)
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  parentOwner   Owner?    @relation("OwnerHierarchy", fields: [parentOwnerId], references: [id], onDelete: SetNull)
+  childOwners   Owner[]   @relation("OwnerHierarchy")
+
+  @@index([businessId, parentOwnerId], map: "owners_business_parent_idx")
+  @@map("owners")
+}
+
+model ScreeningRun {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String           @map("business_id") @db.Uuid
+  type       ScreeningRunType @default(INITIAL)
+  ranAt      DateTime         @default(now()) @map("ran_at") @db.Timestamptz(6)
+  business   Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  hits       ScreeningHit[]
+
+  @@index([businessId], map: "screening_runs_business_id_idx")
+  @@map("screening_runs")
+}
+
+model ScreeningHit {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  runId       String            @map("run_id") @db.Uuid
+  listName    String            @map("list_name") @db.Text
+  matchedName String            @map("matched_name") @db.Text
+  matchScore  Float             @map("match_score")
+  category    ScreeningCategory
+  resolved    Boolean           @default(false)
+  run         ScreeningRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId], map: "screening_hits_run_id_idx")
+  @@map("screening_hits")
+}
+
+model WatchlistEntry {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  listName       String            @map("list_name") @db.Text
+  name           String            @db.Text
+  normalizedName String            @map("normalized_name") @db.Text
+  category       ScreeningCategory
+  country        String?           @db.Char(2)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([listName, normalizedName], map: "watchlist_entries_list_normalized_key")
+  @@index([normalizedName(ops: raw("gin_trgm_ops"))], type: Gin, map: "watchlist_entries_normalized_trgm_idx")
+  @@map("watchlist_entries")
+}
+
+model Rule {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String   @db.Text
+  weight    Decimal  @db.Decimal(6, 3)
+  config    Json     @default("{}") @db.JsonB
+  active    Boolean  @default(true)
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([name, version], map: "rules_name_version_key")
+  @@map("rules")
+}
+
+model RiskAssessment {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId  String       @map("business_id") @db.Uuid
+  totalScore  Int          @map("total_score") @db.SmallInt
+  decision    RiskDecision
+  breakdown   Json         @db.JsonB
+  ruleVersion Int          @map("rule_version")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, createdAt(sort: Desc)], map: "risk_assessments_business_created_idx")
+  @@map("risk_assessments")
+}
+
+model Case {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId String        @map("business_id") @db.Uuid
+  status     CaseStatus    @default(OPEN)
+  priority   CasePriority  @default(MEDIUM)
+  assigneeId String?       @map("assignee_id") @db.Uuid
+  slaDueAt   DateTime?     @map("sla_due_at") @db.Timestamptz(6)
+  openedAt   DateTime      @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt   DateTime?     @map("closed_at") @db.Timestamptz(6)
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  assignee   User?         @relation("CaseAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  comments   CaseComment[]
+
+  @@index([status, assigneeId], map: "cases_status_assignee_idx")
+  @@index([businessId], map: "cases_business_id_idx")
+  @@map("cases")
+}
+
+model CaseComment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId    String   @map("case_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  author    User     @relation("CaseCommentAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt], map: "case_comments_case_created_idx")
+  @@map("case_comments")
+}
+
+model AuditEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entityType String   @map("entity_type") @db.Text
+  entityId   String   @map("entity_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.Text
+  before     Json?    @db.JsonB
+  after      Json?    @db.JsonB
+  at         DateTime @default(now()) @db.Timestamptz(6)
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, at(sort: Desc)], map: "audit_events_entity_at_idx")
+  @@map("audit_events")
+}

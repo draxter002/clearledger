@@ -1,0 +1,114 @@
+# ClearLedger database ERD
+
+```mermaid
+erDiagram
+  USERS ||--o{ CASES : assigned_to
+  USERS ||--o{ CASE_COMMENTS : authors
+  USERS ||--o{ AUDIT_EVENTS : acts
+  BUSINESSES ||--o{ OWNERS : has
+  OWNERS o|--o{ OWNERS : parent_of
+  BUSINESSES ||--o{ SCREENING_RUNS : screened_by
+  SCREENING_RUNS ||--o{ SCREENING_HITS : produces
+  BUSINESSES ||--o{ RISK_ASSESSMENTS : assessed_by
+  BUSINESSES ||--o{ CASES : reviewed_in
+  CASES ||--o{ CASE_COMMENTS : contains
+
+  USERS {
+    uuid id PK
+    text email UK
+    text password_hash
+    user_role role
+    timestamptz created_at
+  }
+  BUSINESSES {
+    uuid id PK
+    text legal_name
+    char country
+    text tax_id
+    tax_id_type tax_id_type
+    text industry
+    text website
+    date incorporated_on
+    business_status status
+    timestamptz created_at
+  }
+  OWNERS {
+    uuid id PK
+    uuid business_id FK
+    uuid parent_owner_id FK
+    text name
+    date dob
+    char nationality
+    decimal ownership_pct
+  }
+  SCREENING_RUNS {
+    uuid id PK
+    uuid business_id FK
+    screening_run_type type
+    timestamptz ran_at
+  }
+  SCREENING_HITS {
+    uuid id PK
+    uuid run_id FK
+    text list_name
+    text matched_name
+    float match_score
+    screening_category category
+    boolean resolved
+  }
+  WATCHLIST_ENTRIES {
+    uuid id PK
+    text list_name
+    text name
+    text normalized_name
+    screening_category category
+    char country
+  }
+  RULES {
+    uuid id PK
+    text name
+    decimal weight
+    jsonb config
+    boolean active
+    int version
+  }
+  RISK_ASSESSMENTS {
+    uuid id PK
+    uuid business_id FK
+    int total_score
+    risk_decision decision
+    jsonb breakdown
+    int rule_version
+    timestamptz created_at
+  }
+  CASES {
+    uuid id PK
+    uuid business_id FK
+    case_status status
+    case_priority priority
+    uuid assignee_id FK
+    timestamptz sla_due_at
+    timestamptz opened_at
+    timestamptz closed_at
+  }
+  CASE_COMMENTS {
+    uuid id PK
+    uuid case_id FK
+    uuid author_id FK
+    text body
+    timestamptz created_at
+  }
+  AUDIT_EVENTS {
+    uuid id PK
+    text entity_type
+    uuid entity_id
+    uuid actor_id FK
+    text action
+    jsonb before
+    jsonb after
+    timestamptz at
+  }
+```
+
+`businesses` enforces one tax identifier per country. Watchlist and business names use PostgreSQL
+trigram GIN indexes. `audit_events` rejects updates, deletes, and truncation at the database layer.

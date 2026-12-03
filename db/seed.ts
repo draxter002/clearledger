@@ -1,0 +1,294 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Prisma, PrismaClient } from '@prisma/client';
+import {
+  BusinessStatus,
+  RiskDecision,
+  ScreeningCategory,
+  TaxIdType,
+  UserRole,
+} from '@prisma/client';
+
+const envPath = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
+const prisma = new PrismaClient();
+const businessCount = 500;
+const nestedOwnershipBusinessIds = new Set([41, 113, 251, 402, 490]);
+const suspiciousBusinessCountries = new Map([
+  [41, 'KP'],
+  [113, 'IR'],
+  [277, 'RU'],
+  [402, 'SY'],
+  [489, 'KP'],
+]);
+
+function stableUuid(namespace: string, value: string): string {
+  const bytes = createHash('sha256').update(`${namespace}:${value}`).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function normalizeName(name: string): string {
+  return name
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function ownerNames(index: number) {
+  const number = String(index).padStart(3, '0');
+  return {
+    holding: `Synthetic Holding Co. ${number}`,
+    ultimate: `Synthetic Owner ${number}-A`,
+    secondary: `Synthetic Owner ${number}-B`,
+  };
+}
+
+function getCountry(index: number): string {
+  return suspiciousBusinessCountries.get(index) ?? ['US', 'GB', 'IN'][(index - 1) % 3]!;
+}
+
+function getTaxIdType(country: string): TaxIdType {
+  if (country === 'US') return TaxIdType.EIN;
+  if (country === 'GB') return TaxIdType.VAT;
+  if (country === 'IN') return TaxIdType.GSTIN;
+  return TaxIdType.OTHER;
+}
+
+const analysts: Prisma.UserCreateManyInput[] = Array.from({ length: 3 }, (_, index) => ({
+  id: stableUuid('user', `analyst-${index + 1}`),
+  email: `analyst${index + 1}@clearledger.test`,
+  role: UserRole.ANALYST,
+}));
+
+const businesses: Prisma.BusinessCreateManyInput[] = Array.from(
+  { length: businessCount },
+  (_, offset) => {
+    const index = offset + 1;
+    const country = getCountry(index);
+    const isSuspicious = suspiciousBusinessCountries.has(index);
+    const firstWords = [
+      'Amber',
+      'Birch',
+      'Cedar',
+      'Harbor',
+      'Juniper',
+      'Northstar',
+      'Oak',
+      'River',
+    ];
+    const secondWords = ['Atlas', 'Beacon', 'Cove', 'Delta', 'Elm', 'Foundry', 'Grove', 'Horizon'];
+    const suffix = country === 'GB' ? 'Ltd' : country === 'IN' ? 'Private Limited' : 'LLC';
+    const industries = [
+      'financial_services',
+      'technology',
+      'retail',
+      'import_export',
+      'professional_services',
+    ];
+
+    return {
+      id: stableUuid('business', String(index)),
+      legalName: `${firstWords[(index - 1) % firstWords.length]} ${secondWords[Math.floor((index - 1) / firstWords.length) % secondWords.length]} ${String(index).padStart(3, '0')} ${suffix}`,
+      country,
+      taxId: `${country}-CL-${String(index).padStart(6, '0')}`,
+      taxIdType: getTaxIdType(country),
+      industry: isSuspicious
+        ? index % 2 === 0
+          ? 'online_gambling'
+          : 'crypto_services'
+        : industries[(index - 1) % industries.length]!,
+      website:
+        isSuspicious || index % 9 === 0
+          ? null
+          : `https://business-${String(index).padStart(3, '0')}.example.test`,
+      incorporatedOn: new Date(Date.UTC(2015 + (index % 10), (index * 7) % 12, (index % 27) + 1)),
+      status: isSuspicious
+        ? BusinessStatus.PENDING
+        : index % 29 === 0
+          ? BusinessStatus.REJECTED
+          : index % 17 === 0
+            ? BusinessStatus.DRAFT
+            : index % 7 === 0
+              ? BusinessStatus.PENDING
+              : BusinessStatus.ACTIVE,
+    };
+  },
+);
+
+const owners: Prisma.OwnerCreateManyInput[] = [];
+for (let index = 1; index <= businessCount; index += 1) {
+  const businessId = stableUuid('business', String(index));
+  const names = ownerNames(index);
+  const isLayered = nestedOwnershipBusinessIds.has(index);
+  const country = getCountry(index);
+  const ownerId = (suffix: string) => stableUuid('owner', `${index}:${suffix}`);
+
+  if (isLayered) {
+    const holdingId = ownerId('holding');
+    owners.push(
+      {
+        id: holdingId,
+        businessId,
+        name: names.holding,
+        nationality: country,
+        ownershipPct: 70,
+      },
+      {
+        id: ownerId('ultimate'),
+        businessId,
+        parentOwnerId: holdingId,
+        name: names.ultimate,
+        nationality: country,
+        ownershipPct: 80,
+        dob: new Date(Date.UTC(1970 + (index % 25), index % 12, (index % 27) + 1)),
+      },
+      {
+        id: ownerId('secondary'),
+        businessId,
+        name: names.secondary,
+        nationality: country,
+        ownershipPct: 30,
+        dob: new Date(Date.UTC(1975 + (index % 20), (index + 4) % 12, ((index + 8) % 27) + 1)),
+      },
+    );
+  } else {
+    owners.push(
+      {
+        id: ownerId('ultimate'),
+        businessId,
+        name: names.ultimate,
+        nationality: country,
+        ownershipPct: 60,
+        dob: new Date(Date.UTC(1970 + (index % 25), index % 12, (index % 27) + 1)),
+      },
+      {
+        id: ownerId('secondary'),
+        businessId,
+        name: names.secondary,
+        nationality: country,
+        ownershipPct: 40,
+        dob: new Date(Date.UTC(1975 + (index % 20), (index + 4) % 12, ((index + 8) % 27) + 1)),
+      },
+    );
+  }
+}
+
+const matchingBusinessIds = [41, 113, 277, 402, 489];
+const watchlistNames = [
+  ...matchingBusinessIds.map((index) => ownerNames(index).ultimate),
+  ...Array.from(
+    { length: 45 },
+    (_, index) => `Synthetic Watchlist Subject ${String(index + 1).padStart(3, '0')}`,
+  ),
+];
+
+const watchlistEntries: Prisma.WatchlistEntryCreateManyInput[] = watchlistNames.map(
+  (name, index) => {
+    const category =
+      index < 22
+        ? ScreeningCategory.SANCTIONS
+        : index < 38
+          ? ScreeningCategory.PEP
+          : ScreeningCategory.ADVERSE_MEDIA;
+    const matchingBusinessId = matchingBusinessIds[index];
+
+    return {
+      id: stableUuid('watchlist', `${index + 1}:${name}`),
+      listName:
+        category === ScreeningCategory.SANCTIONS
+          ? 'Synthetic sanctions list'
+          : category === ScreeningCategory.PEP
+            ? 'Synthetic PEP list'
+            : 'Synthetic adverse media list',
+      name,
+      normalizedName: normalizeName(name),
+      category,
+      country: matchingBusinessId === undefined ? null : getCountry(matchingBusinessId),
+    };
+  },
+);
+
+const rules: Prisma.RuleCreateManyInput[] = [
+  {
+    id: stableUuid('rule', 'country-risk'),
+    name: 'Country risk tier',
+    weight: 20,
+    config: { version: 1, description: 'Risk tier associated with the incorporation country.' },
+  },
+  {
+    id: stableUuid('rule', 'business-age'),
+    name: 'Business age',
+    weight: 15,
+    config: { version: 1, description: 'Company age relative to claimed business activity.' },
+  },
+  {
+    id: stableUuid('rule', 'industry-risk'),
+    name: 'Industry risk',
+    weight: 15,
+    config: { version: 1, description: 'Risk tier associated with the business industry.' },
+  },
+  {
+    id: stableUuid('rule', 'screening-hits'),
+    name: 'Screening hits',
+    weight: 25,
+    config: { version: 1, description: 'Watchlist match strength and category.' },
+  },
+  {
+    id: stableUuid('rule', 'ownership-opacity'),
+    name: 'Ownership opacity',
+    weight: 15,
+    config: { version: 1, description: 'Ownership depth and completeness.' },
+  },
+  {
+    id: stableUuid('rule', 'website-signals'),
+    name: 'Website signals',
+    weight: 10,
+    config: { version: 1, description: 'Website availability and consistency signals.' },
+  },
+];
+
+const sampleAssessment: Prisma.RiskAssessmentCreateManyInput = {
+  id: stableUuid('risk-assessment', 'seed-example'),
+  businessId: stableUuid('business', '41'),
+  totalScore: 85,
+  decision: RiskDecision.ESCALATE,
+  breakdown: {
+    version: 1,
+    reason: 'Synthetic high-risk profile reserved for demo and integration testing.',
+  },
+  ruleVersion: 1,
+};
+
+async function seed(): Promise<void> {
+  await prisma.$transaction(async (transaction) => {
+    await transaction.user.createMany({ data: analysts, skipDuplicates: true });
+    await transaction.business.createMany({ data: businesses, skipDuplicates: true });
+    await transaction.owner.createMany({ data: owners, skipDuplicates: true });
+    await transaction.watchlistEntry.createMany({ data: watchlistEntries, skipDuplicates: true });
+    await transaction.rule.createMany({ data: rules, skipDuplicates: true });
+    await transaction.riskAssessment.createMany({
+      data: [sampleAssessment],
+      skipDuplicates: true,
+    });
+  });
+
+  console.info(
+    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${analysts.length} analysts, and ${rules.length} rules.`,
+  );
+}
+
+try {
+  await seed();
+} finally {
+  await prisma.$disconnect();
+}
