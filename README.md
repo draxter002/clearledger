@@ -11,7 +11,8 @@ Copy-Item .env.example .env
 docker compose up --build -d
 ```
 
-Open the frontend at `http://localhost:5173`. Its health indicator calls `GET /health` through the Vite proxy. The API is also available at `http://localhost:3001/health`.
+Open the frontend at `http://localhost:5173`. The frontend proxies API requests to the API service,
+also available at `http://localhost:3001`.
 
 ### Database setup (Phase 1)
 
@@ -23,8 +24,8 @@ npm run db:setup
 ```
 
 This generates the Prisma client, applies the SQL migrations, and seeds 500 businesses, owners,
-mock watchlist entries, analysts, and initial risk rules. See [`db/README.md`](./db/README.md)
-and [`db/ERD.md`](./db/ERD.md) for the model and database commands.
+mock watchlist entries, synthetic users for each role, and initial risk rules. See
+[`db/README.md`](./db/README.md) and [`db/ERD.md`](./db/ERD.md) for the model and database commands.
 
 If your terminal cannot connect to the published Postgres port, run the same setup from the API
 container, which uses the Compose-internal database URL:
@@ -32,6 +33,14 @@ container, which uses the Compose-internal database URL:
 ```powershell
 npm run db:setup:docker
 ```
+
+### Authentication (Phase 2)
+
+Sign in at `http://localhost:5173/login` with one of the seeded admin, analyst, or auditor accounts.
+Their emails are documented in [`db/README.md`](./db/README.md); the shared password is the value of
+`DEMO_USER_PASSWORD`. The API signs an eight-hour JWT in an `httpOnly`, `SameSite=Lax` cookie and
+provides `POST /auth/login`, `POST /auth/logout`, and `GET /auth/me`. Set a unique `JWT_SECRET` of
+at least 32 bytes and a strong `DEMO_USER_PASSWORD` before using the app outside local development.
 
 ### Checks
 

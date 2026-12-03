@@ -23,6 +23,8 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://clearledger:clearledger@localhost:5432/clearledger
+      JWT_SECRET: clearledger-ci-jwt-secret-not-for-production
+      DEMO_USER_PASSWORD: clearledger-ci-demo-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

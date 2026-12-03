@@ -11,6 +11,7 @@
 
   --color-background: #10191c;
   --color-surface: #182428;
+  --color-surface-raised: #203136;
   --color-border: #2a3a3e;
   --color-text: #e9f0ef;
   --color-muted: #9aabaa;
@@ -25,6 +26,11 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
 
+  --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.35rem;
+
+  --radius-md: 0.65rem;
   --radius-lg: 1rem;
 }

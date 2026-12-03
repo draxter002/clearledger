@@ -10,6 +10,7 @@ COPY db/schema.prisma db/schema.prisma
 RUN DATABASE_URL=postgresql://clearledger:build-only@localhost:5432/clearledger npm ci
 
 COPY . .
+RUN npm run build --workspace=@clearledger/shared
 
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--workspace=@clearledger/web"]

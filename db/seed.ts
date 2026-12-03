@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { hash } from 'bcryptjs';
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
   BusinessStatus,
@@ -64,11 +65,23 @@ function getTaxIdType(country: string): TaxIdType {
   return TaxIdType.OTHER;
 }
 
-const analysts: Prisma.UserCreateManyInput[] = Array.from({ length: 3 }, (_, index) => ({
-  id: stableUuid('user', `analyst-${index + 1}`),
-  email: `analyst${index + 1}@clearledger.test`,
-  role: UserRole.ANALYST,
-}));
+const demoUsers: Omit<Prisma.UserCreateManyInput, 'passwordHash'>[] = [
+  {
+    id: stableUuid('user', 'admin'),
+    email: 'admin@clearledger.test',
+    role: UserRole.ADMIN,
+  },
+  ...Array.from({ length: 3 }, (_, index) => ({
+    id: stableUuid('user', `analyst-${index + 1}`),
+    email: `analyst${index + 1}@clearledger.test`,
+    role: UserRole.ANALYST,
+  })),
+  {
+    id: stableUuid('user', 'auditor'),
+    email: 'auditor@clearledger.test',
+    role: UserRole.AUDITOR,
+  },
+];
 
 const businesses: Prisma.BusinessCreateManyInput[] = Array.from(
   { length: businessCount },
@@ -270,8 +283,25 @@ const sampleAssessment: Prisma.RiskAssessmentCreateManyInput = {
 };
 
 async function seed(): Promise<void> {
+  const demoPassword = process.env.DEMO_USER_PASSWORD;
+  if (!demoPassword || new TextEncoder().encode(demoPassword).length > 72) {
+    throw new Error('DEMO_USER_PASSWORD must be set and no longer than 72 bytes.');
+  }
+  const usersWithPasswordHashes = await Promise.all(
+    demoUsers.map(async (user) => ({
+      ...user,
+      passwordHash: await hash(demoPassword, 12),
+    })),
+  );
+
   await prisma.$transaction(async (transaction) => {
-    await transaction.user.createMany({ data: analysts, skipDuplicates: true });
+    for (const user of usersWithPasswordHashes) {
+      await transaction.user.upsert({
+        where: { email: user.email },
+        create: user,
+        update: { passwordHash: user.passwordHash, role: user.role },
+      });
+    }
     await transaction.business.createMany({ data: businesses, skipDuplicates: true });
     await transaction.owner.createMany({ data: owners, skipDuplicates: true });
     await transaction.watchlistEntry.createMany({ data: watchlistEntries, skipDuplicates: true });
@@ -283,7 +313,7 @@ async function seed(): Promise<void> {
   });
 
   console.info(
-    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${analysts.length} analysts, and ${rules.length} rules.`,
+    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, and ${rules.length} rules.`,
   );
 }
 

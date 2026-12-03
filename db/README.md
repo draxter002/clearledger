@@ -5,6 +5,11 @@ The relational model is documented in [ERD.md](./ERD.md), with the Prisma schema
 
 ## Migrate and seed
 
+Set `DEMO_USER_PASSWORD` in the environment (or `.env`) before seeding. It is the shared
+development password for synthetic role accounts; use a different value outside local development.
+The API also requires a `JWT_SECRET` of at least 32 bytes. Compose provides local-only defaults for
+both settings, which must be replaced for any deployed environment.
+
 Start PostgreSQL, then run the root setup script once:
 
 ```powershell
@@ -19,8 +24,10 @@ container.
 
 `db:setup` generates the Prisma client, applies all pending migrations, and idempotently seeds
 500 synthetic businesses, their owners, 50 mock watchlist entries, three analyst users, and the
-initial version of the risk rules. The seed includes deliberately suspicious synthetic profiles
-and multi-layer ownership examples.
+initial version of the risk rules. It also creates synthetic admin, analyst, and auditor accounts
+using the configured `DEMO_USER_PASSWORD`. Their emails are `admin@clearledger.test`,
+`analyst1@clearledger.test` (also `analyst2` and `analyst3`), and `auditor@clearledger.test`.
+The seed includes deliberately suspicious synthetic profiles and multi-layer ownership examples.
 
 The recursive ownership query is kept in `queries/ownership_tree.sql` and exercised by the API
 integration tests. Those tests, as well as the audit immutability tests, require a migrated and

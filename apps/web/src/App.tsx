@@ -1,58 +1,168 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AuthUser, UserRole } from '@clearledger/shared';
+import { ApiError, getCurrentUser } from './api/auth.js';
+import { AppShell } from './components/AppShell.js';
+import { LoginPage } from './pages/LoginPage.js';
 import styles from './App.module.css';
+import { usePathname } from './router.js';
 
-type HealthState =
-  { status: 'checking' } | { status: 'online' } | { status: 'offline'; message: string };
+const allRoles: UserRole[] = ['admin', 'analyst', 'auditor'];
 
-export default function App() {
-  const [health, setHealth] = useState<HealthState>({ status: 'checking' });
+const pages = [
+  {
+    path: '/dashboard',
+    title: 'Overview',
+    roles: allRoles,
+    description: 'Your role-based starting point for the ClearLedger workbench.',
+    phase: 'Phase 2 foundation',
+  },
+  {
+    path: '/cases',
+    title: 'Cases',
+    roles: allRoles,
+    description: 'Review the work queue and follow decisions through resolution.',
+    phase: 'Case workflows arrive in Phase 5',
+  },
+  {
+    path: '/businesses',
+    title: 'Businesses',
+    roles: ['admin', 'analyst'] as UserRole[],
+    description: 'Review business profiles and onboarding information.',
+    phase: 'Business onboarding arrives in Phase 4',
+  },
+  {
+    path: '/rules',
+    title: 'Rules',
+    roles: ['admin'] as UserRole[],
+    description: 'Manage the risk rules used by the screening workbench.',
+    phase: 'Rule management arrives in Phase 6',
+  },
+  {
+    path: '/audit',
+    title: 'Audit trail',
+    roles: ['admin', 'auditor'] as UserRole[],
+    description: 'Review the immutable record of compliance decisions.',
+    phase: 'Audit timeline arrives in Phase 5',
+  },
+] as const;
 
-  useEffect(() => {
-    const controller = new AbortController();
+const roleDescriptions: Record<UserRole, string> = {
+  admin: 'Manage workbench settings and oversee compliance operations.',
+  analyst: 'Review business profiles and work assigned cases.',
+  auditor: 'Read-only access to cases and the audit trail.',
+};
 
-    void fetch('/health', { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Health check failed with status ${response.status}`);
-        }
-        setHealth({ status: 'online' });
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setHealth({
-            status: 'offline',
-            message: error instanceof Error ? error.message : 'Unexpected health check failure',
-          });
-        }
-      });
-
-    return () => controller.abort();
-  }, []);
-
+function LoadingPage({ message }: { message: string }) {
   return (
-    <main className={styles.page}>
-      <section className={styles.panel} aria-labelledby="page-title">
-        <p className={styles.eyebrow}>Compliance workbench</p>
-        <h1 id="page-title">ClearLedger</h1>
-        <p className={styles.description}>
-          A focused workspace for business risk review and compliance operations.
-        </p>
-        <div className={styles.health} role="status" aria-live="polite">
-          <span
-            className={`${styles.indicator} ${
-              health.status === 'online'
-                ? styles.online
-                : health.status === 'offline'
-                  ? styles.offline
-                  : ''
-            }`}
-            aria-hidden="true"
-          />
-          {health.status === 'checking' && 'Checking API health…'}
-          {health.status === 'online' && 'API is online'}
-          {health.status === 'offline' && `API is unavailable: ${health.message}`}
-        </div>
+    <main className={styles.centeredPage}>
+      <p role="status">{message}</p>
+    </main>
+  );
+}
+
+function ErrorPage({ onRetry }: { onRetry: () => void }) {
+  return (
+    <main className={styles.centeredPage}>
+      <section className={styles.messageCard} aria-labelledby="connection-title">
+        <p className={styles.eyebrow}>Connection issue</p>
+        <h1 id="connection-title">Can’t verify your session</h1>
+        <p>The API did not respond as expected. Check the connection and try again.</p>
+        <button className={styles.secondaryButton} onClick={onRetry} type="button">
+          Try again
+        </button>
       </section>
     </main>
+  );
+}
+
+function WorkspacePage({ user, path }: { user: AuthUser; path: string }) {
+  const page = pages.find((candidate) => candidate.path === path);
+
+  if (!page) {
+    return (
+      <section className={styles.messageCard} aria-labelledby="not-found-title">
+        <p className={styles.eyebrow}>Page not found</p>
+        <h2 id="not-found-title">This page isn’t available</h2>
+        <p>Choose an item from the navigation to return to your workspace.</p>
+      </section>
+    );
+  }
+
+  if (!page.roles.includes(user.role)) {
+    return (
+      <section className={styles.messageCard} aria-labelledby="forbidden-title" role="alert">
+        <p className={styles.eyebrow}>Access restricted</p>
+        <h2 id="forbidden-title">You don’t have access to this page</h2>
+        <p>
+          Your {user.role} role does not include access to {page.title.toLowerCase()}.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.workspaceContent} aria-labelledby="workspace-title">
+      <div className={styles.pageHeading}>
+        <p className={styles.eyebrow}>{page.phase}</p>
+        <h2 id="workspace-title">{page.title}</h2>
+        <p>{page.description}</p>
+      </div>
+      {path === '/dashboard' && (
+        <div className={styles.summaryGrid}>
+          <article className={styles.summaryCard}>
+            <span className={styles.cardLabel}>Signed in as</span>
+            <strong>{user.email}</strong>
+          </article>
+          <article className={styles.summaryCard}>
+            <span className={styles.cardLabel}>Your access</span>
+            <strong className={styles.roleValue}>{user.role}</strong>
+            <p>{roleDescriptions[user.role]}</p>
+          </article>
+        </div>
+      )}
+      {user.role === 'auditor' && path !== '/dashboard' && (
+        <p className={styles.readOnlyNotice} role="note">
+          Auditor access is read-only.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export default function App() {
+  const pathname = usePathname();
+  const isLoginPage = pathname === '/login';
+  const sessionQuery = useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: getCurrentUser,
+    enabled: !isLoginPage,
+    retry: false,
+    staleTime: 30_000,
+  });
+
+  if (isLoginPage) {
+    return <LoginPage />;
+  }
+
+  if (sessionQuery.isPending) {
+    return <LoadingPage message="Checking your session…" />;
+  }
+
+  if (sessionQuery.isError) {
+    if (sessionQuery.error instanceof ApiError && sessionQuery.error.status === 401) {
+      return <LoginPage />;
+    }
+
+    return <ErrorPage onRetry={() => void sessionQuery.refetch()} />;
+  }
+
+  const user = sessionQuery.data;
+  const activePage = pages.find((page) => page.path === pathname);
+  const title = activePage?.title ?? 'Workspace';
+
+  return (
+    <AppShell activePath={pathname} title={title} user={user}>
+      <WorkspacePage path={pathname} user={user} />
+    </AppShell>
   );
 }

@@ -11,6 +11,7 @@ RUN npm ci
 RUN DATABASE_URL=postgresql://clearledger:build-only@localhost:5432/clearledger npm run db:generate
 
 COPY . .
+RUN npm run build --workspace=@clearledger/shared
 
 EXPOSE 3001
 CMD ["npm", "run", "dev", "--workspace=@clearledger/api"]

@@ -1,4 +1,14 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { app } from './app.js';
+import { assertAuthConfiguration } from './services/auth-token.js';
+
+const envPath = fileURLToPath(new URL('../../../.env', import.meta.url));
+if (existsSync(envPath)) {
+  process.loadEnvFile(envPath);
+}
+
+assertAuthConfiguration();
 
 const port = Number.parseInt(process.env.PORT ?? '3001', 10);
 

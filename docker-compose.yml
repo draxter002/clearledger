@@ -24,6 +24,8 @@ services:
     environment:
       PORT: 3001
       DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://clearledger:change-me-for-local-use@db:5432/clearledger}
+      JWT_SECRET: ${JWT_SECRET:-local-development-jwt-secret-do-not-use-in-production}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-change-me-for-local-use}
     ports:
       - '${API_PORT:-3001}:3001'
     depends_on:
