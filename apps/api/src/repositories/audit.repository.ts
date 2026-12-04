@@ -10,6 +10,8 @@ export interface AuditFilters {
   take: number;
 }
 
+export type AuditExportFilters = Omit<AuditFilters, 'skip' | 'take'>;
+
 function buildWhere(filters: Partial<AuditFilters>): Prisma.AuditEventWhereInput {
   const where: Prisma.AuditEventWhereInput = {};
   if (filters.entityType !== undefined) where.entityType = filters.entityType;
@@ -35,5 +37,25 @@ export class AuditRepository {
 
   count(filters: Partial<AuditFilters>) {
     return this.client.auditEvent.count({ where: buildWhere(filters) });
+  }
+
+  async *iterateForExport(filters: AuditExportFilters) {
+    const batchSize = 500;
+    let cursorId: string | undefined;
+
+    while (true) {
+      const records = await this.client.auditEvent.findMany({
+        where: buildWhere(filters),
+        ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+        take: batchSize,
+        orderBy: [{ at: 'desc' }, { id: 'desc' }],
+        include: { actor: { select: { id: true, email: true } } },
+      });
+      if (records.length === 0) return;
+
+      yield records;
+      if (records.length < batchSize) return;
+      cursorId = records[records.length - 1]!.id;
+    }
   }
 }

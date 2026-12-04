@@ -48,18 +48,26 @@ export class ScreeningRepository {
 
   saveScreeningAndAssessment(
     businessId: string,
-    type: 'initial' | 'manual',
+    type: 'initial' | 'manual' | 'monitoring',
     matches: ScoringScreeningHit[],
     assessment: RiskScoringResult,
     actorId?: string,
     shouldOpenCase = false,
   ) {
-    const prismaRunType =
-      type === 'initial' ? PrismaScreeningRunType.INITIAL : PrismaScreeningRunType.MANUAL;
+    const prismaRunType: Record<typeof type, PrismaScreeningRunType> = {
+      initial: PrismaScreeningRunType.INITIAL,
+      manual: PrismaScreeningRunType.MANUAL,
+      monitoring: PrismaScreeningRunType.MONITORING,
+    };
     const prismaDecision: Record<RiskScoringResult['decision'], PrismaRiskDecision> = {
       auto_approve: PrismaRiskDecision.AUTO_APPROVE,
       review: PrismaRiskDecision.REVIEW,
       escalate: PrismaRiskDecision.ESCALATE,
+    };
+    const sharedDecision: Record<PrismaRiskDecision, RiskScoringResult['decision']> = {
+      [PrismaRiskDecision.AUTO_APPROVE]: 'auto_approve',
+      [PrismaRiskDecision.REVIEW]: 'review',
+      [PrismaRiskDecision.ESCALATE]: 'escalate',
     };
     const prismaCategory: Record<ScoringScreeningHit['category'], PrismaScreeningCategory> = {
       sanctions: PrismaScreeningCategory.SANCTIONS,
@@ -68,10 +76,19 @@ export class ScreeningRepository {
     };
 
     return this.client.$transaction(async (transaction) => {
+      await transaction.$queryRaw<{ locked: boolean }[]>`
+        SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0)) IS NULL AS locked
+      `;
+      const previousAssessment = await transaction.riskAssessment.findFirst({
+        where: { businessId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        select: { decision: true },
+      });
+
       const screeningRun = await transaction.screeningRun.create({
         data: {
           businessId,
-          type: prismaRunType,
+          type: prismaRunType[type],
           hits: {
             create: matches.map((match) => ({
               listName: match.listName,
@@ -100,13 +117,24 @@ export class ScreeningRepository {
         },
       });
 
-      if (shouldOpenCase && assessment.decision !== 'auto_approve') {
-        await transaction.$queryRaw<{ locked: boolean }[]>`
-          SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0)) IS NULL AS locked
-        `;
+      const decisionRank: Record<RiskScoringResult['decision'], number> = {
+        auto_approve: 0,
+        review: 1,
+        escalate: 2,
+      };
+      const previousDecision = previousAssessment
+        ? sharedDecision[previousAssessment.decision]
+        : undefined;
+      const crossedThreshold =
+        previousDecision === undefined ||
+        decisionRank[assessment.decision] > decisionRank[previousDecision];
+      const shouldOpenMonitoringCase = type !== 'monitoring' || crossedThreshold;
+      let caseOpened = false;
+
+      if (shouldOpenCase && shouldOpenMonitoringCase && assessment.decision !== 'auto_approve') {
         const activeCase = await transaction.case.findFirst({
           where: { businessId, status: { not: PrismaCaseStatus.CLOSED } },
-          select: { id: true },
+          select: { id: true, status: true },
         });
 
         if (!activeCase) {
@@ -141,10 +169,36 @@ export class ScreeningRepository {
               },
             },
           });
+          caseOpened = true;
+        } else if (type === 'monitoring' && activeCase.status === PrismaCaseStatus.RESOLVED) {
+          const nextStatus =
+            assessment.decision === 'escalate' ? PrismaCaseStatus.ESCALATED : PrismaCaseStatus.OPEN;
+          const priority =
+            assessment.decision === 'review'
+              ? PrismaCasePriority.MEDIUM
+              : assessment.totalScore >= 90
+                ? PrismaCasePriority.CRITICAL
+                : PrismaCasePriority.HIGH;
+          await transaction.case.update({
+            where: { id: activeCase.id },
+            data: { status: nextStatus, priority, closedAt: null },
+          });
+          await transaction.auditEvent.create({
+            data: {
+              entityType: 'case',
+              entityId: activeCase.id,
+              ...(actorId ? { actorId } : {}),
+              action: 'case.monitoring_reopened',
+              before: { status: 'resolved' },
+              after: { status: nextStatus.toLowerCase(), priority: priority.toLowerCase() },
+            },
+          });
+          caseOpened = true;
         }
       }
 
       return {
+        caseOpened,
         screeningRun: {
           ...screeningRun,
           type,

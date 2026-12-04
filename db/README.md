@@ -30,6 +30,10 @@ using the configured `DEMO_USER_PASSWORD`. Their emails are `admin@clearledger.t
 `analyst1@clearledger.test` (also `analyst2` and `analyst3`), and `auditor@clearledger.test`.
 The seed includes deliberately suspicious synthetic profiles and multi-layer ownership examples.
 
+Phase 7 adds `monitoring_runs`, RFI requests, and uploaded RFI documents. Only a SHA-256 token hash is
+stored for each public upload link. The database constrains RFI files to PDF, JPEG, or PNG content
+up to 5 MB; uploaded bytes are stored in PostgreSQL and included in database backups.
+
 The recursive ownership query is kept in `queries/ownership_tree.sql` and exercised by the API
 integration tests. Those tests, as well as the audit immutability tests, require a migrated and
 seeded database.

@@ -135,6 +135,26 @@ ownership query and displays each owner's direct and effective ownership percent
 Admins, analysts, and auditors can access `GET /businesses/:businessId/ownership-graph`; the graph
 is interactive and read-only.
 
+### Monitoring, exports, and RFI (Phase 7)
+
+The API starts a `node-cron` monitoring task that screens pending and active businesses daily at
+02:00 UTC. Monitoring assessments are recorded as `monitoring` screening runs. A case is opened
+when a business moves to a higher risk decision band; a resolved case is reopened rather than
+duplicated. `GET /monitoring/runs` provides the latest run counts, including businesses that could
+not be screened.
+
+Admins and auditors can download the filtered audit log as CSV from **Audit log** or
+`GET /export/audit.csv`. The export uses the same entity and action filters as the audit view,
+streams results in batches, and neutralizes spreadsheet formula values.
+
+Admins and analysts can request documents from a case. `POST /cases/:caseId/rfi-requests` returns a
+one-time upload link that expires after seven days; share it with the requester manually. The public
+page accepts one PDF, JPEG, or PNG file up to 5 MB at `POST /rfi/:token/document`. Tokens are
+high-entropy and stored only as hashes. Files are stored in PostgreSQL; upload completion and its
+audit record are atomic. Cases move to **Awaiting information** while outstanding requests are
+pending and return to **Open** after every unexpired request has been fulfilled. Case reviewers can
+view request status and download received files; auditors have read-only access.
+
 ### Checks
 
 After database setup, run the checks locally:

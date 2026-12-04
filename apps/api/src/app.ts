@@ -6,12 +6,20 @@ import { auditRouter } from './routes/audit.routes.js';
 import { businessRouter } from './routes/business.routes.js';
 import { caseRouter } from './routes/case.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
+import { exportRouter } from './routes/export.routes.js';
+import { monitoringRouter } from './routes/monitoring.routes.js';
+import { rfiRouter } from './routes/rfi.routes.js';
 import { rulesRouter } from './routes/rules.routes.js';
 import { simulationRouter } from './routes/simulation.routes.js';
 
 export const app = express();
 
 app.disable('x-powered-by');
+app.use((_request, response, next) => {
+  response.setHeader('Referrer-Policy', 'no-referrer');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
 app.use(express.json({ limit: '16kb' }));
 app.use(cookieParser());
 
@@ -23,7 +31,10 @@ app.use('/auth', authRouter);
 app.use('/businesses', businessRouter);
 app.use('/cases', caseRouter);
 app.use('/audit', auditRouter);
+app.use('/export', exportRouter);
 app.use('/dashboard', dashboardRouter);
+app.use('/monitoring', monitoringRouter);
+app.use('/rfi', rfiRouter);
 app.use('/rules', rulesRouter);
 app.use('/simulate', simulationRouter);
 app.use(notFoundHandler);

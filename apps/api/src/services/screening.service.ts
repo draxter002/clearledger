@@ -82,6 +82,7 @@ export async function screenAndAssessBusiness(
   businessId: string,
   actorId?: string,
   repository = new ScreeningRepository(),
+  requestedRunType?: 'monitoring',
 ) {
   const [business, rules, thresholds, watchlistEntries] = await Promise.all([
     repository.findBusinessContext(businessId),
@@ -131,7 +132,7 @@ export async function screenAndAssessBusiness(
       escalateAt: thresholds.escalateAt,
     },
   });
-  const runType = business.screeningRuns.length === 0 ? 'initial' : 'manual';
+  const runType = requestedRunType ?? (business.screeningRuns.length === 0 ? 'initial' : 'manual');
 
   return repository.saveScreeningAndAssessment(
     business.id,

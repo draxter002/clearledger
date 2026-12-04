@@ -3,8 +3,12 @@ import {
   caseCommentInputSchema,
   caseIdParamsSchema,
   caseQueueQuerySchema,
+  caseRfiRequestParamsSchema,
   caseUpdateInputSchema,
   paginationQuerySchema,
+  rfiRequestCreateInputSchema,
+  rfiRequestCreateResponseSchema,
+  rfiRequestsResponseSchema,
 } from '@clearledger/shared';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { getUser, requireAuthentication } from '../middleware/authenticate.js';
@@ -20,8 +24,16 @@ import {
   listCases,
   updateCase,
 } from '../services/case.service.js';
+import { createRfiRequest, getRfiDocument, listRfiRequests } from '../services/rfi.service.js';
 
 export const caseRouter = Router();
+
+function contentDisposition(fileName: string): string {
+  const encodedName = encodeURIComponent(fileName).replace(/[!'()*]/g, (character) => {
+    return `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+  });
+  return `attachment; filename*=UTF-8''${encodedName}`;
+}
 
 caseRouter.get(
   '/',
@@ -31,6 +43,52 @@ caseRouter.get(
   asyncHandler(async (request, response) => {
     const query = caseQueueQuerySchema.parse(request.query);
     response.status(200).json(await listCases(query, getUser(request).id));
+  }),
+);
+
+caseRouter.get(
+  '/:caseId/rfi-requests',
+  requireAuthentication,
+  requireRoles('admin', 'analyst', 'auditor'),
+  validateParams(caseIdParamsSchema),
+  asyncHandler(async (request, response) => {
+    const { caseId } = caseIdParamsSchema.parse(request.params);
+    response.status(200).json(rfiRequestsResponseSchema.parse(await listRfiRequests(caseId)));
+  }),
+);
+
+caseRouter.post(
+  '/:caseId/rfi-requests',
+  requireAuthentication,
+  requireRoles('admin', 'analyst'),
+  validateParams(caseIdParamsSchema),
+  validateBody(rfiRequestCreateInputSchema),
+  asyncHandler(async (request, response) => {
+    const { caseId } = caseIdParamsSchema.parse(request.params);
+    const input = rfiRequestCreateInputSchema.parse(request.body);
+    response
+      .status(201)
+      .json(
+        rfiRequestCreateResponseSchema.parse(
+          await createRfiRequest(caseId, input, getUser(request).id),
+        ),
+      );
+  }),
+);
+
+caseRouter.get(
+  '/:caseId/rfi-requests/:requestId/document',
+  requireAuthentication,
+  requireRoles('admin', 'analyst', 'auditor'),
+  validateParams(caseRfiRequestParamsSchema),
+  asyncHandler(async (request, response) => {
+    const { caseId, requestId } = caseRfiRequestParamsSchema.parse(request.params);
+    const document = await getRfiDocument(caseId, requestId);
+    response.setHeader('Content-Type', document.mediaType);
+    response.setHeader('Content-Disposition', contentDisposition(document.fileName));
+    response.setHeader('Content-Length', document.size);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.status(200).send(Buffer.from(document.content));
   }),
 );
 

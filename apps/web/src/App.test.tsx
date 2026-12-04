@@ -66,13 +66,15 @@ describe('App', () => {
               averageReviewHours: null,
               riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
             })
-          : response(200, {
-              user: {
-                id: '550e8400-e29b-41d4-a716-446655440000',
-                email: 'auditor@clearledger.test',
-                role: 'auditor',
-              },
-            }),
+          : path === '/api/monitoring/runs'
+            ? response(200, { runs: [] })
+            : response(200, {
+                user: {
+                  id: '550e8400-e29b-41d4-a716-446655440000',
+                  email: 'auditor@clearledger.test',
+                  role: 'auditor',
+                },
+              }),
       ),
     );
 
@@ -107,6 +109,30 @@ describe('App', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens a tokenized RFI link without requiring an authenticated session', async () => {
+    const token = 'c'.repeat(43);
+    window.history.replaceState({}, '', `/rfi/${token}`);
+    const fetchMock = vi.fn().mockResolvedValue(
+      response(200, {
+        description: 'Upload a synthetic document.',
+        expiresAt: '2026-12-11T02:00:00.000Z',
+        status: 'expired',
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Provide requested information' }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/rfi/${token}`,
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    expect(fetchMock).not.toHaveBeenCalledWith('/auth/me', expect.anything());
+  });
+
   it('submits the login form and enters the dashboard', async () => {
     const fetchMock = vi.fn().mockImplementation((path: string) => {
       if (path === '/auth/me') {
@@ -133,6 +159,10 @@ describe('App', () => {
           averageReviewHours: null,
           riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
         });
+      }
+
+      if (path === '/api/monitoring/runs') {
+        return response(200, { runs: [] });
       }
 
       return response(200, {
@@ -204,6 +234,10 @@ describe('App', () => {
           averageReviewHours: null,
           riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
         });
+      }
+
+      if (path === '/api/monitoring/runs') {
+        return response(200, { runs: [] });
       }
 
       return response(200, { user });

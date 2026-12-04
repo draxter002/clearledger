@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AuditListQuery } from '@clearledger/shared';
 import { listAuditEvents } from '../api/cases.js';
+import { getAuditExportUrl } from '../api/phase7.js';
 import { AuditEventList } from '../components/AuditEventList.js';
 import styles from './AuditPage.module.css';
 
@@ -72,6 +73,15 @@ export function AuditPage() {
         <button className={styles.applyButton} type="submit">
           Apply filters
         </button>
+        <a
+          className={styles.applyButton}
+          href={getAuditExportUrl({
+            ...(entityType ? { entityType } : {}),
+            ...(action ? { action } : {}),
+          })}
+        >
+          Download CSV
+        </a>
       </form>
 
       {query.isPending && (

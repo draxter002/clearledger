@@ -45,6 +45,7 @@ describe('CaseDetailPage', () => {
       }
       if (path === `/api/cases/${caseId}`) return response(200, caseDetail);
       if (path === '/api/cases/assignees') return response(200, { assignees: [] });
+      if (path === `/api/cases/${caseId}/rfi-requests`) return response(200, { requests: [] });
       if (path === `/api/cases/${caseId}/audit?page=1&pageSize=20`) {
         return response(200, {
           events: [],

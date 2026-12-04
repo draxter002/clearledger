@@ -4,6 +4,7 @@
 erDiagram
   USERS ||--o{ CASES : assigned_to
   USERS ||--o{ CASE_COMMENTS : authors
+  USERS ||--o{ RFI_REQUESTS : requests
   USERS ||--o{ AUDIT_EVENTS : acts
   BUSINESSES ||--o{ OWNERS : has
   OWNERS o|--o{ OWNERS : parent_of
@@ -13,7 +14,19 @@ erDiagram
   RISK_THRESHOLDS ||--o{ RISK_ASSESSMENTS : versions
   BUSINESSES ||--o{ CASES : reviewed_in
   CASES ||--o{ CASE_COMMENTS : contains
+  CASES ||--o{ RFI_REQUESTS : requests
+  RFI_REQUESTS ||--o| RFI_DOCUMENTS : receives
 
+  MONITORING_RUNS {
+    uuid id PK
+    monitoring_run_status status
+    timestamptz started_at
+    timestamptz completed_at
+    int businesses_scanned
+    int assessments_created
+    int cases_opened
+    int failed_businesses
+  }
   USERS {
     uuid id PK
     text email UK
@@ -108,6 +121,25 @@ erDiagram
     uuid author_id FK
     text body
     timestamptz created_at
+  }
+  RFI_REQUESTS {
+    uuid id PK
+    uuid case_id FK
+    uuid requested_by_id FK
+    text description
+    char token_hash UK
+    timestamptz requested_at
+    timestamptz expires_at
+    timestamptz uploaded_at
+  }
+  RFI_DOCUMENTS {
+    uuid id PK
+    uuid request_id FK UK
+    text file_name
+    text media_type
+    int size
+    bytea content
+    timestamptz uploaded_at
   }
   AUDIT_EVENTS {
     uuid id PK

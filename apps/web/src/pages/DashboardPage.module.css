@@ -62,6 +62,48 @@
   font-size: var(--font-size-xs);
 }
 
+.monitoringPanel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.monitoringPanel h3 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.monitoringPanel .eyebrow {
+  margin-bottom: var(--space-1);
+}
+
+.monitoringStatus,
+.monitoringMetrics,
+.monitoringError {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.monitoringStatus,
+.monitoringMetrics {
+  color: var(--color-muted);
+}
+
+.monitoringStatus[data-status='failed'],
+.monitoringError {
+  color: var(--color-danger);
+}
+
+.monitoringMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
 .notice,
 .error {
   padding: var(--space-4);

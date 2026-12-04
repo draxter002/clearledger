@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { riskBreakdownSchema } from '@clearledger/shared';
 import type { CaseDetail, CasePriority, CaseStatus, UserRole } from '@clearledger/shared';
@@ -10,6 +10,7 @@ import {
   updateCase,
 } from '../api/cases.js';
 import { AuditEventList } from '../components/AuditEventList.js';
+import { RfiRequestsPanel } from '../components/RfiRequestsPanel.js';
 import styles from './CaseDetailPage.module.css';
 
 const statusLabels: Record<CaseStatus, string> = {
@@ -32,7 +33,7 @@ const statusTransitions: Record<CaseStatus, CaseStatus[]> = {
   open: ['in_review', 'awaiting_information', 'escalated', 'resolved', 'closed'],
   in_review: ['open', 'awaiting_information', 'escalated', 'resolved', 'closed'],
   awaiting_information: ['open', 'in_review', 'escalated', 'resolved', 'closed'],
-  escalated: ['in_review', 'resolved', 'closed'],
+  escalated: ['in_review', 'awaiting_information', 'resolved', 'closed'],
   resolved: ['in_review', 'closed'],
   closed: [],
 };
@@ -63,6 +64,18 @@ function CaseWorkspace({ caseDetail, canEdit }: { caseDetail: CaseDetail; canEdi
   const [slaDueAt, setSlaDueAt] = useState(toLocalDateTime(caseDetail.slaDueAt));
   const [commentBody, setCommentBody] = useState('');
   const [auditPage, setAuditPage] = useState(1);
+  useEffect(() => {
+    setStatus(caseDetail.status);
+    setPriority(caseDetail.priority);
+    setAssigneeId(caseDetail.assignee?.id ?? '');
+    setSlaDueAt(toLocalDateTime(caseDetail.slaDueAt));
+  }, [
+    caseDetail.id,
+    caseDetail.status,
+    caseDetail.priority,
+    caseDetail.assignee?.id,
+    caseDetail.slaDueAt,
+  ]);
   const assigneesQuery = useQuery({
     queryKey: ['case-assignees'],
     queryFn: getCaseAssignees,
@@ -287,6 +300,8 @@ function CaseWorkspace({ caseDetail, canEdit }: { caseDetail: CaseDetail; canEdi
               <p className={styles.muted}>Closed cases are locked from further changes.</p>
             )}
           </section>
+
+          <RfiRequestsPanel caseId={caseDetail.id} status={caseDetail.status} canEdit={canEdit} />
         </div>
 
         <aside className={styles.sideColumn}>

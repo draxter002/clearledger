@@ -83,7 +83,7 @@ const statusTransitions: Record<CaseStatus, CaseStatus[]> = {
   open: ['in_review', 'awaiting_information', 'escalated', 'resolved', 'closed'],
   in_review: ['open', 'awaiting_information', 'escalated', 'resolved', 'closed'],
   awaiting_information: ['open', 'in_review', 'escalated', 'resolved', 'closed'],
-  escalated: ['in_review', 'resolved', 'closed'],
+  escalated: ['in_review', 'awaiting_information', 'resolved', 'closed'],
   resolved: ['in_review', 'closed'],
   closed: [],
 };

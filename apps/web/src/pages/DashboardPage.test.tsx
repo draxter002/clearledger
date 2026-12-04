@@ -18,20 +18,22 @@ function response(status: number, body: unknown) {
 
 describe('DashboardPage', () => {
   it('loads dashboard metrics and shows designed empty states', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      response(200, {
-        queueDepth: 0,
-        casesByStatus: {
-          open: 0,
-          in_review: 0,
-          awaiting_information: 0,
-          escalated: 0,
-          resolved: 0,
-          closed: 0,
-        },
-        averageReviewHours: null,
-        riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
-      }),
+    const fetchMock = vi.fn().mockImplementation((path: string) =>
+      path === '/api/dashboard/stats'
+        ? response(200, {
+            queueDepth: 0,
+            casesByStatus: {
+              open: 0,
+              in_review: 0,
+              awaiting_information: 0,
+              escalated: 0,
+              resolved: 0,
+              closed: 0,
+            },
+            averageReviewHours: null,
+            riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
+          })
+        : response(200, { runs: [] }),
     );
     vi.stubGlobal('fetch', fetchMock);
     const queryClient = new QueryClient({
@@ -49,6 +51,7 @@ describe('DashboardPage', () => {
       await screen.findByText('No risk assessments have been recorded.', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('No cases have been opened.')).toBeInTheDocument();
+    expect(await screen.findByText(/No monitoring run recorded yet/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/dashboard/stats',
       expect.objectContaining({ credentials: 'include' }),

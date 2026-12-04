@@ -1,0 +1,115 @@
+.page {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: var(--space-4);
+  background:
+    radial-gradient(ellipse at top, rgb(85 214 194 / 9%), transparent 50%), var(--color-background);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+  width: min(100%, 34rem);
+  padding: clamp(var(--space-5), 6vw, var(--space-6));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 22%);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--color-teal);
+  font-size: var(--font-size-xs);
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.card h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+  letter-spacing: -0.04em;
+}
+
+.description,
+.notice,
+.footer {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.description {
+  padding: var(--space-3);
+  border-left: 3px solid var(--color-teal);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.form label {
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+
+.form input {
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.form input:focus-visible,
+.submitButton:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 3px;
+}
+
+.submitButton {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-teal);
+  border-radius: var(--radius-md);
+  background: var(--color-teal);
+  color: #102122;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.submitButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.error,
+.success {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.success {
+  color: var(--color-teal);
+}
+
+.footer {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+}

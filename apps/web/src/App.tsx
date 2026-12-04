@@ -10,6 +10,7 @@ import { CasesPage } from './pages/CasesPage.js';
 import { BusinessOnboardingPage } from './pages/BusinessOnboardingPage.js';
 import { GoogleRegistrationPage } from './pages/GoogleRegistrationPage.js';
 import { LoginPage } from './pages/LoginPage.js';
+import { RfiUploadPage } from './pages/RfiUploadPage.js';
 import styles from './App.module.css';
 import { usePathname } from './router.js';
 
@@ -132,10 +133,12 @@ function WorkspacePage({ user, path }: { user: AuthUser; path: string }) {
 export default function App() {
   const pathname = usePathname();
   const isLoginPage = pathname === '/login';
+  const publicRfiToken = pathname.match(/^\/rfi\/([^/]+)$/)?.[1];
+  const isPublicRfiPage = publicRfiToken !== undefined;
   const sessionQuery = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: getCurrentUser,
-    enabled: !isLoginPage && pathname !== '/register',
+    enabled: !isLoginPage && pathname !== '/register' && !isPublicRfiPage,
     retry: false,
     staleTime: 30_000,
   });
@@ -146,6 +149,10 @@ export default function App() {
 
   if (pathname === '/register') {
     return <GoogleRegistrationPage />;
+  }
+
+  if (publicRfiToken !== undefined) {
+    return <RfiUploadPage token={publicRfiToken} />;
   }
 
   if (sessionQuery.isPending) {

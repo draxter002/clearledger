@@ -124,6 +124,102 @@ export const dashboardStatsSchema = z
       .strict(),
   })
   .strict();
+export const monitoringRunSchema = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(['running', 'completed', 'failed']),
+    startedAt: z.string().datetime(),
+    completedAt: z.string().datetime().nullable(),
+    businessesScanned: z.number().int().nonnegative(),
+    assessmentsCreated: z.number().int().nonnegative(),
+    casesOpened: z.number().int().nonnegative(),
+    failedBusinesses: z.number().int().nonnegative(),
+  })
+  .strict();
+export const monitoringRunsResponseSchema = z
+  .object({ runs: z.array(monitoringRunSchema) })
+  .strict();
+export const rfiMediaTypeSchema = z.enum(['application/pdf', 'image/jpeg', 'image/png']);
+export const rfiDocumentSchema = z
+  .object({
+    fileName: z.string().min(1),
+    mediaType: rfiMediaTypeSchema,
+    size: z
+      .number()
+      .int()
+      .positive()
+      .max(5 * 1024 * 1024),
+    uploadedAt: z.string().datetime(),
+  })
+  .strict();
+export const rfiRequestStatusSchema = z.enum(['pending', 'uploaded', 'expired']);
+export const rfiRequestSchema = z
+  .object({
+    id: z.string().uuid(),
+    description: z.string().min(1),
+    requestedAt: z.string().datetime(),
+    expiresAt: z.string().datetime(),
+    status: rfiRequestStatusSchema,
+    document: rfiDocumentSchema.nullable(),
+  })
+  .strict();
+export const rfiRequestsResponseSchema = z.object({ requests: z.array(rfiRequestSchema) }).strict();
+export const rfiRequestCreateInputSchema = z
+  .object({ description: z.string().trim().min(1).max(500) })
+  .strict();
+export const rfiRequestCreateResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    expiresAt: z.string().datetime(),
+  })
+  .strict();
+export const publicRfiRequestSchema = z
+  .object({
+    description: z.string().min(1),
+    expiresAt: z.string().datetime(),
+    status: rfiRequestStatusSchema,
+  })
+  .strict();
+export const rfiUploadResponseSchema = z.object({ received: z.literal(true) }).strict();
+export const rfiUploadMetadataSchema = z
+  .object({
+    fileName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .refine(
+        (value) =>
+          !value.includes('/') &&
+          !value.includes('\\') &&
+          !Array.from(value).some((character) => {
+            const code = character.charCodeAt(0);
+            return code < 32 || code === 127;
+          }),
+        {
+          message: 'File name must not contain path separators or control characters',
+        },
+      ),
+    mediaType: rfiMediaTypeSchema,
+  })
+  .strict()
+  .superRefine((value, context) => {
+    const extension = value.fileName.split('.').pop()?.toLowerCase();
+    const extensionMatches =
+      value.mediaType === 'application/pdf'
+        ? extension === 'pdf'
+        : value.mediaType === 'image/png'
+          ? extension === 'png'
+          : extension === 'jpg' || extension === 'jpeg';
+    if (!extensionMatches) {
+      context.addIssue({
+        code: 'custom',
+        path: ['fileName'],
+        message: 'File name extension must match the selected file type',
+      });
+    }
+  });
 export const ownershipGraphResponseSchema = z
   .object({
     business: z.object({ id: z.string().uuid(), legalName: z.string() }).strict(),
@@ -567,6 +663,14 @@ export const auditListQuerySchema = paginationQuerySchema
     action: z.string().trim().min(1).max(100).optional(),
   })
   .strict();
+export const auditExportQuerySchema = z
+  .object({
+    entityType: z.enum(['case', 'business', 'risk_rule', 'risk_threshold']).optional(),
+    entityId: z.string().uuid().optional(),
+    actorId: z.string().uuid().optional(),
+    action: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
 
 export const apiErrorSchema = z
   .object({
@@ -583,6 +687,12 @@ export const apiErrorSchema = z
 export const businessIdParamsSchema = z.object({ businessId: z.string().uuid() }).strict();
 export const riskRuleIdParamsSchema = z.object({ ruleId: z.string().uuid() }).strict();
 export const caseIdParamsSchema = z.object({ caseId: z.string().uuid() }).strict();
+export const rfiTokenParamsSchema = z
+  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+  .strict();
+export const caseRfiRequestParamsSchema = z
+  .object({ caseId: z.string().uuid(), requestId: z.string().uuid() })
+  .strict();
 
 export const riskRuleBreakdownSchema = z
   .object({
@@ -612,6 +722,7 @@ export const riskBreakdownSchema = z
 
 export const screenBusinessResponseSchema = z
   .object({
+    caseOpened: z.boolean(),
     screeningRun: z
       .object({
         id: z.string().uuid(),
@@ -650,6 +761,16 @@ export type RiskRule = z.infer<typeof riskRuleSchema>;
 export type RiskRulesResponse = z.infer<typeof riskRulesResponseSchema>;
 export type RiskSimulationResponse = z.infer<typeof riskSimulationResponseSchema>;
 export type DashboardStats = z.infer<typeof dashboardStatsSchema>;
+export type MonitoringRun = z.infer<typeof monitoringRunSchema>;
+export type MonitoringRunsResponse = z.infer<typeof monitoringRunsResponseSchema>;
+export type RfiDocument = z.infer<typeof rfiDocumentSchema>;
+export type RfiRequest = z.infer<typeof rfiRequestSchema>;
+export type RfiRequestCreateInput = z.infer<typeof rfiRequestCreateInputSchema>;
+export type RfiRequestCreateResponse = z.infer<typeof rfiRequestCreateResponseSchema>;
+export type PublicRfiRequest = z.infer<typeof publicRfiRequestSchema>;
+export type RfiUploadMetadata = z.infer<typeof rfiUploadMetadataSchema>;
+export type RfiMediaType = z.infer<typeof rfiMediaTypeSchema>;
+export type AuditExportQuery = z.infer<typeof auditExportQuerySchema>;
 export type OwnershipGraphResponse = z.infer<typeof ownershipGraphResponseSchema>;
 export type RiskRuleBreakdown = z.infer<typeof riskRuleBreakdownSchema>;
 export type RiskBreakdown = z.infer<typeof riskBreakdownSchema>;

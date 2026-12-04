@@ -2,6 +2,17 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError } from './app-error.js';
 
+function isPayloadTooLargeError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    'type' in error &&
+    error.status === 413 &&
+    error.type === 'entity.too.large'
+  );
+}
+
 export const notFoundHandler: RequestHandler = (request, _response, next) => {
   next(new AppError(404, 'not_found', `No route for ${request.method} ${request.path}`));
 };
@@ -32,6 +43,16 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
           path: issue.path,
           message: issue.message,
         })),
+      },
+    });
+    return;
+  }
+
+  if (isPayloadTooLargeError(error)) {
+    response.status(413).json({
+      error: {
+        code: 'payload_too_large',
+        message: 'Request body exceeds the allowed size',
       },
     });
     return;

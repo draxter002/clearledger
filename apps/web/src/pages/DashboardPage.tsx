@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { getMonitoringRuns } from '../api/phase7.js';
 import { getDashboardStats } from '../api/phase6.js';
 import styles from './DashboardPage.module.css';
 
@@ -15,6 +16,58 @@ function formatHours(hours: number | null): string {
   if (hours === null) return '—';
   if (hours < 1) return `${Math.round(hours * 60)} min`;
   return `${hours.toFixed(1)} hr`;
+}
+
+function MonitoringSummary() {
+  const query = useQuery({
+    queryKey: ['monitoring', 'runs'],
+    queryFn: getMonitoringRuns,
+  });
+  const latestRun = query.data?.runs[0];
+
+  return (
+    <section className={styles.monitoringPanel} aria-labelledby="monitoring-title">
+      <div>
+        <p className={styles.eyebrow}>Automated screening</p>
+        <h3 id="monitoring-title">Nightly monitoring</h3>
+      </div>
+      {query.isPending && (
+        <p className={styles.notice} role="status">
+          Loading monitoring status…
+        </p>
+      )}
+      {query.isError && (
+        <p className={styles.monitoringError} role="alert">
+          Monitoring status could not be loaded. {getErrorMessage(query.error)}
+        </p>
+      )}
+      {query.data && !latestRun && (
+        <p className={styles.notice}>
+          No monitoring run recorded yet. Runs are scheduled daily at 02:00 UTC.
+        </p>
+      )}
+      {latestRun && (
+        <>
+          <p className={styles.monitoringStatus} data-status={latestRun.status}>
+            Latest run: {latestRun.status.replaceAll('_', ' ')} ·{' '}
+            {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+              new Date(latestRun.startedAt),
+            )}
+          </p>
+          <div className={styles.monitoringMetrics}>
+            <span>{latestRun.businessesScanned} businesses scanned</span>
+            <span>{latestRun.assessmentsCreated} assessments saved</span>
+            <span>{latestRun.casesOpened} cases opened</span>
+            {latestRun.failedBusinesses > 0 && (
+              <span className={styles.monitoringError}>
+                {latestRun.failedBusinesses} businesses failed; check API logs.
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }
 
 export function DashboardPage() {
@@ -79,6 +132,7 @@ export function DashboardPage() {
           </Suspense>
         </>
       )}
+      <MonitoringSummary />
     </section>
   );
 }
