@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { AuthUser, UserRole } from '@clearledger/shared';
 import { ApiError, getCurrentUser } from './api/auth.js';
 import { AppShell } from './components/AppShell.js';
+import { BusinessesPage } from './pages/BusinessesPage.js';
+import { BusinessOnboardingPage } from './pages/BusinessOnboardingPage.js';
 import { GoogleRegistrationPage } from './pages/GoogleRegistrationPage.js';
 import { LoginPage } from './pages/LoginPage.js';
 import styles from './App.module.css';
@@ -28,8 +30,8 @@ const pages = [
     path: '/businesses',
     title: 'Businesses',
     roles: ['admin', 'analyst'] as UserRole[],
-    description: 'Review business profiles and onboarding information.',
-    phase: 'Business onboarding arrives in Phase 4',
+    description: 'Start onboarding a business or resume a saved draft.',
+    phase: 'Business onboarding',
   },
   {
     path: '/rules',
@@ -162,12 +164,29 @@ export default function App() {
   }
 
   const user = sessionQuery.data;
+  const businessDraftMatch = pathname.match(/^\/businesses\/([^/]+)$/);
+  const isBusinessRoute =
+    pathname === '/businesses' || pathname === '/businesses/new' || businessDraftMatch !== null;
+  const isRestrictedBusinessRoute = isBusinessRoute && user.role === 'auditor';
   const activePage = pages.find((page) => page.path === pathname);
-  const title = activePage?.title ?? 'Workspace';
+  const title =
+    pathname === '/businesses/new' || businessDraftMatch
+      ? 'Business onboarding'
+      : (activePage?.title ?? 'Workspace');
 
   return (
-    <AppShell activePath={pathname} title={title} user={user}>
-      <WorkspacePage path={pathname} user={user} />
+    <AppShell activePath={isBusinessRoute ? '/businesses' : pathname} title={title} user={user}>
+      {isRestrictedBusinessRoute ? (
+        <WorkspacePage path="/businesses" user={user} />
+      ) : pathname === '/businesses' ? (
+        <BusinessesPage />
+      ) : pathname === '/businesses/new' ? (
+        <BusinessOnboardingPage />
+      ) : businessDraftMatch ? (
+        <BusinessOnboardingPage businessId={businessDraftMatch[1]} />
+      ) : (
+        <WorkspacePage path={pathname} user={user} />
+      )}
     </AppShell>
   );
 }

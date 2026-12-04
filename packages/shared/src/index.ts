@@ -34,6 +34,200 @@ export const authProvidersSchema = z.object({ google: z.boolean() }).strict();
 export const screeningCategorySchema = z.enum(['sanctions', 'pep', 'adverse_media']);
 export const screeningRunTypeSchema = z.enum(['initial', 'monitoring', 'manual']);
 export const riskDecisionSchema = z.enum(['auto_approve', 'review', 'escalate']);
+export const businessStatusSchema = z.enum(['draft', 'pending', 'active', 'rejected']);
+export const taxIdTypeSchema = z.enum(['ein', 'vat', 'gstin', 'other']);
+
+const countryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, 'Enter a two-letter country code');
+const dateOnlySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'Enter a valid date');
+
+const businessDetailsShape = {
+  legalName: z.string().trim().min(2).max(200),
+  country: countryCodeSchema,
+  taxId: z.string().trim().min(1).max(50),
+  industry: z.string().trim().min(1).max(100),
+  website: z.string().trim().max(2048).nullable().optional(),
+  incorporatedOn: dateOnlySchema.nullable().optional(),
+  claimedRevenueUsd: z
+    .number()
+    .finite()
+    .min(0)
+    .max(999999999999.99)
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8, {
+      message: 'Revenue can have at most two decimal places',
+    })
+    .nullable()
+    .optional(),
+};
+
+function validateBusinessIdentity(
+  value: { country: string; taxId: string; website?: string | null },
+  context: z.RefinementCtx,
+): void {
+  const compactTaxId = value.taxId.replace(/[\s-]/g, '').toUpperCase();
+  const isValid =
+    value.country === 'US'
+      ? /^\d{9}$/.test(compactTaxId)
+      : value.country === 'GB'
+        ? /^(?:GB)?\d{9}(?:\d{3})?$/.test(compactTaxId)
+        : value.country === 'IN'
+          ? /^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(compactTaxId)
+          : value.taxId.length >= 3;
+
+  if (!isValid) {
+    context.addIssue({
+      code: 'custom',
+      path: ['taxId'],
+      message:
+        value.country === 'US'
+          ? 'Enter a valid 9-digit EIN'
+          : value.country === 'GB'
+            ? 'Enter a valid 9- or 12-digit UK VAT number'
+            : value.country === 'IN'
+              ? 'Enter a valid 15-character GSTIN'
+              : 'Enter a tax identifier with at least 3 characters',
+    });
+  }
+
+  if (value.website) {
+    try {
+      const website = new URL(value.website);
+      if (!['http:', 'https:'].includes(website.protocol)) throw new Error('Unsupported protocol');
+    } catch {
+      context.addIssue({
+        code: 'custom',
+        path: ['website'],
+        message: 'Enter a valid HTTP or HTTPS website URL',
+      });
+    }
+  }
+}
+
+export const businessDetailsSchema = z
+  .object(businessDetailsShape)
+  .strict()
+  .superRefine(validateBusinessIdentity);
+
+export const businessOwnerInputSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    dob: dateOnlySchema.nullable().optional(),
+    nationality: countryCodeSchema.nullable().optional(),
+    ownershipPct: z
+      .number()
+      .finite()
+      .min(0.01)
+      .max(100)
+      .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-8, {
+        message: 'Ownership can have at most two decimal places',
+      }),
+  })
+  .strict();
+
+const businessDraftShape = {
+  ...businessDetailsShape,
+  owners: z.array(businessOwnerInputSchema).max(50).optional(),
+};
+
+function validateOwnerPercentages(
+  owners: { ownershipPct: number }[] | undefined,
+  context: z.RefinementCtx,
+): void {
+  const total = owners?.reduce((sum, owner) => sum + owner.ownershipPct, 0) ?? 0;
+  if (total > 100.000001) {
+    context.addIssue({
+      code: 'custom',
+      path: ['owners'],
+      message: 'Total ownership cannot exceed 100%',
+    });
+  }
+}
+
+export const businessDraftInputSchema = z
+  .object(businessDraftShape)
+  .strict()
+  .superRefine((value, context) => {
+    validateBusinessIdentity(value, context);
+    validateOwnerPercentages(value.owners, context);
+  });
+
+export const businessSubmissionInputSchema = z
+  .object({
+    ...businessDetailsShape,
+    owners: z.array(businessOwnerInputSchema).min(1).max(50),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    validateBusinessIdentity(value, context);
+    validateOwnerPercentages(value.owners, context);
+  });
+
+export const businessOwnerSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    dob: dateOnlySchema.nullable(),
+    nationality: countryCodeSchema.nullable(),
+    ownershipPct: z.number().min(0.01).max(100),
+  })
+  .strict();
+
+export const onboardedBusinessSchema = z
+  .object({
+    id: z.string().uuid(),
+    legalName: z.string(),
+    country: countryCodeSchema,
+    taxId: z.string(),
+    taxIdType: taxIdTypeSchema,
+    industry: z.string(),
+    website: z.string().nullable(),
+    incorporatedOn: dateOnlySchema.nullable(),
+    claimedRevenueUsd: z.number().nullable(),
+    status: businessStatusSchema,
+    createdAt: z.string().datetime(),
+    owners: z.array(businessOwnerSchema),
+  })
+  .strict();
+
+export const businessListItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    legalName: z.string(),
+    country: countryCodeSchema,
+    taxId: z.string(),
+    taxIdType: taxIdTypeSchema,
+    industry: z.string(),
+    status: businessStatusSchema,
+    createdAt: z.string().datetime(),
+    ownerCount: z.number().int().nonnegative(),
+    caseCount: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const businessListResponseSchema = z
+  .object({
+    businesses: z.array(businessListItemSchema),
+    pagination: z
+      .object({
+        page: z.number().int().positive(),
+        pageSize: z.number().int().positive(),
+        total: z.number().int().nonnegative(),
+        totalPages: z.number().int().nonnegative(),
+        hasNextPage: z.boolean(),
+        hasPreviousPage: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
 
 export const googleRegistrationSchema = z
   .object({
@@ -56,6 +250,13 @@ export const paginationQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
+export const businessListQuerySchema = paginationQuerySchema
+  .extend({
+    status: businessStatusSchema.optional(),
+    country: countryCodeSchema.optional(),
   })
   .strict();
 
@@ -146,6 +347,16 @@ export type RiskDecision = z.infer<typeof riskDecisionSchema>;
 export type RiskRuleBreakdown = z.infer<typeof riskRuleBreakdownSchema>;
 export type RiskBreakdown = z.infer<typeof riskBreakdownSchema>;
 export type ScreenBusinessResponse = z.infer<typeof screenBusinessResponseSchema>;
+export type BusinessStatus = z.infer<typeof businessStatusSchema>;
+export type TaxIdType = z.infer<typeof taxIdTypeSchema>;
+export type BusinessDetailsInput = z.infer<typeof businessDetailsSchema>;
+export type BusinessOwnerInput = z.infer<typeof businessOwnerInputSchema>;
+export type BusinessDraftInput = z.infer<typeof businessDraftInputSchema>;
+export type BusinessSubmissionInput = z.infer<typeof businessSubmissionInputSchema>;
+export type OnboardedBusiness = z.infer<typeof onboardedBusinessSchema>;
+export type BusinessListQuery = z.infer<typeof businessListQuerySchema>;
+export type BusinessListItem = z.infer<typeof businessListItemSchema>;
+export type BusinessListResponse = z.infer<typeof businessListResponseSchema>;
 
 export interface ApiHealthResponse {
   status: 'ok';

@@ -82,6 +82,21 @@ breakdown; the assessment's `ruleVersion` records the highest active rule versio
 claimed-revenue field is optional and denominated in USD; the prototype has no FX conversion.
 Thresholds and country/industry tiers are demo policy and must not be used for real-world decisions.
 
+### Business onboarding (Phase 4)
+
+Admins and analysts can use **Businesses** to create and resume business profiles through the
+business details, owners, and review steps. The wizard validates tax identifiers for US EIN, UK VAT,
+and India GSTIN formats, and accepts a generic identifier for other two-letter country codes.
+Saving a draft requires valid business details; owners can be added later. Submitting requires at
+least one valid owner and moves the business from `draft` to `pending`. Auditors have read-only
+access and cannot create, edit, or submit onboarding records.
+
+The authenticated API provides paginated `GET /businesses`, `POST /businesses` to save a draft,
+`GET /businesses/:businessId` to resume it, `PATCH /businesses/:businessId` to update a draft, and
+`POST /businesses/:businessId/submit` to submit it for review. US EINs and UK VAT numbers are stored
+in canonical formats; tax-ID type is derived from the country code. Draft owner updates are applied
+transactionally.
+
 ### Checks
 
 After database setup, run the checks locally:

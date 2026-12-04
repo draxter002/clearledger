@@ -18,7 +18,7 @@ export class ApiError extends Error {
   }
 }
 
-async function requestApi(path: string, init?: RequestInit): Promise<unknown> {
+export async function requestApi(path: string, init?: RequestInit): Promise<unknown> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has('content-type')) {
     headers.set('content-type', 'application/json');
