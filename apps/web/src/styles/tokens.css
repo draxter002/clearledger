@@ -8,6 +8,7 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'Segoe UI Mono', monospace;
 
   --color-background: #10191c;
   --color-surface: #182428;

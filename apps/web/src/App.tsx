@@ -3,19 +3,37 @@ import { useQuery } from '@tanstack/react-query';
 import type { AuthUser, UserRole } from '@clearledger/shared';
 import { ApiError, getCurrentUser } from './api/auth.js';
 import { AppShell } from './components/AppShell.js';
-import { AuditPage } from './pages/AuditPage.js';
-import { BusinessesPage } from './pages/BusinessesPage.js';
-import { CaseDetailPage } from './pages/CaseDetailPage.js';
-import { CasesPage } from './pages/CasesPage.js';
-import { BusinessOnboardingPage } from './pages/BusinessOnboardingPage.js';
-import { GoogleRegistrationPage } from './pages/GoogleRegistrationPage.js';
 import { LoginPage } from './pages/LoginPage.js';
-import { RfiUploadPage } from './pages/RfiUploadPage.js';
 import styles from './App.module.css';
 import { usePathname } from './router.js';
 
+const AuditPage = lazy(() =>
+  import('./pages/AuditPage.js').then((module) => ({ default: module.AuditPage })),
+);
+const BusinessesPage = lazy(() =>
+  import('./pages/BusinessesPage.js').then((module) => ({ default: module.BusinessesPage })),
+);
+const BusinessOnboardingPage = lazy(() =>
+  import('./pages/BusinessOnboardingPage.js').then((module) => ({
+    default: module.BusinessOnboardingPage,
+  })),
+);
+const CaseDetailPage = lazy(() =>
+  import('./pages/CaseDetailPage.js').then((module) => ({ default: module.CaseDetailPage })),
+);
+const CasesPage = lazy(() =>
+  import('./pages/CasesPage.js').then((module) => ({ default: module.CasesPage })),
+);
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage.js').then((module) => ({ default: module.DashboardPage })),
+);
+const GoogleRegistrationPage = lazy(() =>
+  import('./pages/GoogleRegistrationPage.js').then((module) => ({
+    default: module.GoogleRegistrationPage,
+  })),
+);
+const RfiUploadPage = lazy(() =>
+  import('./pages/RfiUploadPage.js').then((module) => ({ default: module.RfiUploadPage })),
 );
 const RulesPage = lazy(() =>
   import('./pages/RulesPage.js').then((module) => ({ default: module.RulesPage })),
@@ -148,11 +166,19 @@ export default function App() {
   }
 
   if (pathname === '/register') {
-    return <GoogleRegistrationPage />;
+    return (
+      <Suspense fallback={<LoadingPage message="Loading account registration…" />}>
+        <GoogleRegistrationPage />
+      </Suspense>
+    );
   }
 
   if (publicRfiToken !== undefined) {
-    return <RfiUploadPage token={publicRfiToken} />;
+    return (
+      <Suspense fallback={<LoadingPage message="Loading document request…" />}>
+        <RfiUploadPage token={publicRfiToken} />
+      </Suspense>
+    );
   }
 
   if (sessionQuery.isPending) {
@@ -190,35 +216,37 @@ export default function App() {
 
   return (
     <AppShell activePath={activePath} title={title} user={user}>
-      {isRestrictedBusinessRoute ? (
-        <WorkspacePage path="/businesses" user={user} />
-      ) : ownershipGraphMatch ? (
-        <Suspense fallback={<p role="status">Loading ownership graph…</p>}>
+      <Suspense
+        fallback={
+          <p className={styles.routeLoading} role="status">
+            Loading workspace…
+          </p>
+        }
+      >
+        {isRestrictedBusinessRoute ? (
+          <WorkspacePage path="/businesses" user={user} />
+        ) : ownershipGraphMatch ? (
           <OwnershipGraphPage businessId={ownershipGraphMatch[1]!} />
-        </Suspense>
-      ) : pathname === '/dashboard' ? (
-        <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+        ) : pathname === '/dashboard' ? (
           <DashboardPage />
-        </Suspense>
-      ) : pathname === '/businesses' ? (
-        <BusinessesPage />
-      ) : pathname === '/businesses/new' ? (
-        <BusinessOnboardingPage />
-      ) : businessDraftMatch ? (
-        <BusinessOnboardingPage businessId={businessDraftMatch[1]} />
-      ) : pathname === '/cases' ? (
-        <CasesPage />
-      ) : pathname === '/rules' && user.role === 'admin' ? (
-        <Suspense fallback={<p role="status">Loading risk settings…</p>}>
+        ) : pathname === '/businesses' ? (
+          <BusinessesPage />
+        ) : pathname === '/businesses/new' ? (
+          <BusinessOnboardingPage />
+        ) : businessDraftMatch ? (
+          <BusinessOnboardingPage businessId={businessDraftMatch[1]} />
+        ) : pathname === '/cases' ? (
+          <CasesPage />
+        ) : pathname === '/rules' && user.role === 'admin' ? (
           <RulesPage />
-        </Suspense>
-      ) : caseDetailMatch ? (
-        <CaseDetailPage caseId={caseDetailMatch[1]} role={user.role} />
-      ) : pathname === '/audit' && (user.role === 'admin' || user.role === 'auditor') ? (
-        <AuditPage />
-      ) : (
-        <WorkspacePage path={pathname} user={user} />
-      )}
+        ) : caseDetailMatch ? (
+          <CaseDetailPage caseId={caseDetailMatch[1]} role={user.role} />
+        ) : pathname === '/audit' && (user.role === 'admin' || user.role === 'auditor') ? (
+          <AuditPage />
+        ) : (
+          <WorkspacePage path={pathname} user={user} />
+        )}
+      </Suspense>
     </AppShell>
   );
 }

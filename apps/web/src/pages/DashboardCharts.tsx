@@ -70,6 +70,13 @@ export function DashboardCharts({ stats }: { stats: DashboardStats }) {
             </ResponsiveContainer>
           </div>
         )}
+        <ul className="visuallyHidden">
+          {riskData.map((item) => (
+            <li key={item.name}>
+              {item.name}: {item.count}
+            </li>
+          ))}
+        </ul>
       </section>
       <section className={styles.chartCard} aria-labelledby="case-status-title">
         <div className={styles.chartHeading}>
@@ -93,6 +100,13 @@ export function DashboardCharts({ stats }: { stats: DashboardStats }) {
             </ResponsiveContainer>
           </div>
         )}
+        <ul className="visuallyHidden">
+          {Object.entries(stats.casesByStatus).map(([status, count]) => (
+            <li key={status}>
+              {statusLabels[status as keyof typeof statusLabels]}: {count}
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

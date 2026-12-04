@@ -104,7 +104,16 @@ export function OwnershipFlow({ ownership }: { ownership: OwnershipGraphResponse
   }, [ownership, setEdges, setNodes]);
 
   return (
-    <div className={styles.canvas} aria-label="Interactive ownership graph">
+    <div
+      className={styles.canvas}
+      role="region"
+      aria-label="Interactive ownership graph"
+      aria-describedby="ownership-graph-help"
+    >
+      <p className="visuallyHidden" id="ownership-graph-help">
+        Use the graph controls to zoom and fit the ownership relationships. A text alternative is
+        available below the graph.
+      </p>
       <ReactFlow
         edges={edges}
         fitView

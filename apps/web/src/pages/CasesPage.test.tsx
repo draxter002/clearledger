@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CasesPage } from './CasesPage.js';
 
@@ -68,5 +68,40 @@ describe('CasesPage', () => {
       '/api/cases?page=1&pageSize=20&sort=openedAt&order=desc',
       expect.objectContaining({ credentials: 'include' }),
     );
+  });
+
+  it('debounces business-name searches before requesting another page', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      response(200, {
+        cases: [],
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CasesPage />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText('Business'), {
+      target: { value: 'Northstar Trading' },
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 1500 });
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('search=Northstar');
   });
 });

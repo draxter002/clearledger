@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DashboardPage } from './DashboardPage.js';
 
@@ -51,6 +51,14 @@ describe('DashboardPage', () => {
       await screen.findByText('No risk assessments have been recorded.', {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('No cases have been opened.')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Risk distribution' })).getByText(
+        'Auto-approved: 0',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Cases by status' })).getByText('Escalated: 0'),
+    ).toBeInTheDocument();
     expect(await screen.findByText(/No monitoring run recorded yet/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/dashboard/stats',

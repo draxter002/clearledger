@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { AuthUser, UserRole } from '@clearledger/shared';
@@ -22,6 +23,7 @@ interface AppShellProps {
 
 export function AppShell({ activePath, title, user, children }: AppShellProps) {
   const queryClient = useQueryClient();
+  const mainContentRef = useRef<HTMLElement>(null);
   const logoutMutation = useMutation({
     mutationFn: signOut,
     onSuccess: () => {
@@ -30,8 +32,15 @@ export function AppShell({ activePath, title, user, children }: AppShellProps) {
     },
   });
 
+  useEffect(() => {
+    mainContentRef.current?.focus({ preventScroll: true });
+  }, [activePath, title]);
+
   return (
     <div className={styles.workspace}>
+      <a className={styles.skipLink} href="#main-content">
+        Skip to main content
+      </a>
       <aside className={styles.sidebar}>
         <a className={styles.brand} href="/dashboard">
           <span className={styles.brandMark} aria-hidden="true">
@@ -85,7 +94,12 @@ export function AppShell({ activePath, title, user, children }: AppShellProps) {
             </p>
           )}
         </header>
-        <main className={styles.content} id="main-content">
+        <main
+          className={styles.content}
+          id="main-content"
+          ref={mainContentRef}
+          tabIndex={-1}
+        >
           {children}
         </main>
       </div>

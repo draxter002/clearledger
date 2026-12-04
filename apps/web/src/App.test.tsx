@@ -81,6 +81,11 @@ describe('App', () => {
     renderApp();
 
     expect(await screen.findByRole('heading', { name: 'Overview', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute(
+      'href',
+      '#main-content',
+    );
+    expect(screen.getByRole('main')).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Audit trail' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Businesses' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Rules' })).not.toBeInTheDocument();

@@ -16,6 +16,7 @@ export function OwnershipGraphPage({ businessId }: { businessId: string }) {
     queryKey: ['ownership-graph', businessId],
     queryFn: () => getOwnershipGraph(businessId),
   });
+  const ownerNames = new Map(query.data?.owners.map((owner) => [owner.id, owner.name]));
 
   if (query.isPending) {
     return (
@@ -58,15 +59,35 @@ export function OwnershipGraphPage({ businessId }: { businessId: string }) {
           <p>This business does not have any saved owners to display.</p>
         </div>
       ) : (
-        <Suspense
-          fallback={
-            <p className={styles.notice} role="status">
-              Loading interactive graph…
-            </p>
-          }
-        >
-          <OwnershipFlow ownership={query.data} />
-        </Suspense>
+        <>
+          <Suspense
+            fallback={
+              <p className={styles.notice} role="status">
+                Loading interactive graph…
+              </p>
+            }
+          >
+            <OwnershipFlow ownership={query.data} />
+          </Suspense>
+          <details className={styles.textAlternative}>
+            <summary>Read ownership relationships as a list</summary>
+            <ol>
+              {query.data.owners.map((owner) => (
+                <li key={owner.id}>
+                  <strong>{owner.name}</strong>
+                  <span>
+                    Owned by{' '}
+                    {owner.parentOwnerId
+                      ? (ownerNames.get(owner.parentOwnerId) ?? 'another owner')
+                      : query.data.business.legalName}
+                    ; {owner.ownershipPct}% direct, {owner.effectiveOwnershipPct}% effective;
+                    layer {owner.depth}.
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </>
       )}
     </section>
   );

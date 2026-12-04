@@ -80,10 +80,62 @@
 }
 
 .tableWrap {
+  display: none;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+}
+
+.mobileBusinessList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.businessCard {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.businessCard h3 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.businessCard dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.businessCard dl > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.businessCard dt {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.businessCard dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: var(--font-size-sm);
 }
 
 .table {
@@ -146,6 +198,16 @@
   color: var(--color-teal);
 }
 
+.businessCard a {
+  color: var(--color-teal);
+  text-decoration-color: transparent;
+  text-underline-offset: 0.2em;
+}
+
+.businessCard a:hover {
+  text-decoration-color: currentColor;
+}
+
 .emptyState,
 .error {
   padding: var(--space-5);
@@ -183,5 +245,15 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobileBusinessList {
+    display: none;
+  }
+
+  .tableWrap {
+    display: block;
   }
 }

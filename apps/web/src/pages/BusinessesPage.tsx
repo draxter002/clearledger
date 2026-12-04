@@ -92,6 +92,54 @@ export function BusinessesPage() {
       )}
       {query.data && query.data.businesses.length > 0 && (
         <>
+          <ul className={styles.mobileBusinessList} aria-label="Business records">
+            {query.data.businesses.map((business) => (
+              <li key={business.id}>
+                <article
+                  aria-labelledby={`business-${business.id}`}
+                  className={styles.businessCard}
+                >
+                  <h3 id={`business-${business.id}`}>
+                    {business.status === 'draft' ? (
+                      <a href={`/businesses/${encodeURIComponent(business.id)}`}>
+                        {business.legalName}
+                      </a>
+                    ) : (
+                      business.legalName
+                    )}
+                  </h3>
+                  <dl>
+                    <div>
+                      <dt>Country</dt>
+                      <dd>{business.country}</dd>
+                    </div>
+                    <div>
+                      <dt>Tax ID</dt>
+                      <dd>{business.taxId}</dd>
+                    </div>
+                    <div>
+                      <dt>Owners</dt>
+                      <dd>{business.ownerCount}</dd>
+                    </div>
+                    <div>
+                      <dt>Status</dt>
+                      <dd>
+                        <span className={styles.status} data-status={business.status}>
+                          {statusLabels[business.status]}
+                        </span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Created</dt>
+                      <dd>
+                        <time dateTime={business.createdAt}>{formatDate(business.createdAt)}</time>
+                      </dd>
+                    </div>
+                  </dl>
+                </article>
+              </li>
+            ))}
+          </ul>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
@@ -124,7 +172,9 @@ export function BusinessesPage() {
                         {statusLabels[business.status]}
                       </span>
                     </td>
-                    <td>{formatDate(business.createdAt)}</td>
+                    <td>
+                      <time dateTime={business.createdAt}>{formatDate(business.createdAt)}</time>
+                    </td>
                   </tr>
                 ))}
               </tbody>

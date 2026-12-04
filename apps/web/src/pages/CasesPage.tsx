@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CasePriority, CaseStatus } from '@clearledger/shared';
 import { listCases } from '../api/cases.js';
@@ -41,8 +41,15 @@ export function CasesPage() {
   const [sort, setSort] = useState<'openedAt' | 'slaDueAt' | 'priority' | 'status'>('openedAt');
   const [order, setOrder] = useState<'asc' | 'desc'>('desc');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const casesQuery = useQuery({
-    queryKey: ['cases', page, status, priority, assignee, sort, order, search],
+    queryKey: ['cases', page, status, priority, assignee, sort, order, debouncedSearch],
     queryFn: () =>
       listCases({
         page,
@@ -52,7 +59,7 @@ export function CasesPage() {
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),
         ...(assignee !== 'all' ? { assignee } : {}),
-        ...(search.trim() ? { search: search.trim() } : {}),
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
       }),
   });
 
