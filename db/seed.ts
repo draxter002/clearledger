@@ -115,6 +115,7 @@ const businesses: Prisma.BusinessCreateManyInput[] = Array.from(
       country,
       taxId: `${country}-CL-${String(index).padStart(6, '0')}`,
       taxIdType: getTaxIdType(country),
+      claimedRevenueUsd: isSuspicious ? 1_500_000 : null,
       industry: isSuspicious
         ? index % 2 === 0
           ? 'online_gambling'
@@ -294,23 +295,36 @@ async function seed(): Promise<void> {
     })),
   );
 
-  await prisma.$transaction(async (transaction) => {
-    for (const user of usersWithPasswordHashes) {
-      await transaction.user.upsert({
-        where: { email: user.email },
-        create: user,
-        update: { passwordHash: user.passwordHash, role: user.role },
+  await prisma.$transaction(
+    async (transaction) => {
+      for (const user of usersWithPasswordHashes) {
+        await transaction.user.upsert({
+          where: { email: user.email },
+          create: user,
+          update: { passwordHash: user.passwordHash, role: user.role },
+        });
+      }
+      await transaction.business.createMany({ data: businesses, skipDuplicates: true });
+      await transaction.business.updateMany({
+        where: {
+          id: {
+            in: [...suspiciousBusinessCountries.keys()].map((index) =>
+              stableUuid('business', String(index)),
+            ),
+          },
+        },
+        data: { claimedRevenueUsd: 1_500_000 },
       });
-    }
-    await transaction.business.createMany({ data: businesses, skipDuplicates: true });
-    await transaction.owner.createMany({ data: owners, skipDuplicates: true });
-    await transaction.watchlistEntry.createMany({ data: watchlistEntries, skipDuplicates: true });
-    await transaction.rule.createMany({ data: rules, skipDuplicates: true });
-    await transaction.riskAssessment.createMany({
-      data: [sampleAssessment],
-      skipDuplicates: true,
-    });
-  });
+      await transaction.owner.createMany({ data: owners, skipDuplicates: true });
+      await transaction.watchlistEntry.createMany({ data: watchlistEntries, skipDuplicates: true });
+      await transaction.rule.createMany({ data: rules, skipDuplicates: true });
+      await transaction.riskAssessment.createMany({
+        data: [sampleAssessment],
+        skipDuplicates: true,
+      });
+    },
+    { timeout: 30_000 },
+  );
 
   console.info(
     `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, and ${rules.length} rules.`,

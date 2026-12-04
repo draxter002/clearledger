@@ -51,6 +51,37 @@ profile form (first name, last name, organization, job title, and phone number) 
 analyst role. For deployment, configure the provider's redirect URI, `GOOGLE_REDIRECT_URI`, and
 `WEB_APP_URL` with the deployed HTTPS origins.
 
+### Scoring and screening (Phase 3)
+
+An authenticated admin or analyst can call `POST /businesses/:businessId/screen`. The API screens
+the business and its owners against the synthetic watchlist, persists the run and its qualifying
+hits, calculates a risk assessment, and saves both records in one database transaction. The first
+run is recorded as `initial`; later requests are recorded as `manual`. Auditors cannot initiate
+screening.
+
+Name matching normalizes accents, punctuation, and token order, then uses edit-distance similarity.
+Matches at or above 82% are stored. Watchlist entries with a country are compared only with business
+or owner names from the same country. These are deterministic prototype heuristics over synthetic
+data, not real sanctions or compliance determinations.
+
+The scoring engine evaluates six pure, explainable rules. Current seeded weights sum to 100:
+
+| Rule              | Version 1 behavior                                                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Country risk tier | Prototype high-risk countries score 90, moderate countries 55, and other countries 10.                                                                                                                            |
+| Business age      | Under one year scores 80, under two years 60, under five years 30, and older businesses 5; missing dates score 55. Under two years with claimed revenue of at least USD $1,000,000 scores 100 or 90 respectively. |
+| Industry risk     | Crypto, gambling, casino, and money services score 90; import/export, precious metals, and arms score 50; other industries score 10.                                                                              |
+| Screening hits    | The strongest hit is used: sanctions 100%, PEP 75%, and adverse media 50% of its match score.                                                                                                                     |
+| Ownership opacity | Missing owners, unnamed owners, and deeper structures receive increasing scores; broken/cyclic ownership records score 100.                                                                                       |
+| Website signals   | Missing/invalid websites, generic placeholders, name mismatches, and matching hostnames receive distinct scores.                                                                                                  |
+
+The weighted total is rounded to an integer. Scores below 30 are auto-approved, 30–69 require
+review, and 70 or higher are escalated. The response includes each rule's score, weight,
+contribution, reason, and rule version. It also persists the exact rule versions in the assessment
+breakdown; the assessment's `ruleVersion` records the highest active rule version used. The
+claimed-revenue field is optional and denominated in USD; the prototype has no FX conversion.
+Thresholds and country/industry tiers are demo policy and must not be used for real-world decisions.
+
 ### Checks
 
 After database setup, run the checks locally:

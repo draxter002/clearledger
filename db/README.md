@@ -24,7 +24,8 @@ container.
 
 `db:setup` generates the Prisma client, applies all pending migrations, and idempotently seeds
 500 synthetic businesses, their owners, 50 mock watchlist entries, three analyst users, and the
-initial version of the risk rules. It also creates synthetic admin, analyst, and auditor accounts
+initial version of the risk rules. Five synthetic flagged businesses have claimed revenue above
+the prototype's USD $1,000,000 high-revenue threshold. It also creates synthetic admin, analyst, and auditor accounts
 using the configured `DEMO_USER_PASSWORD`. Their emails are `admin@clearledger.test`,
 `analyst1@clearledger.test` (also `analyst2` and `analyst3`), and `auditor@clearledger.test`.
 The seed includes deliberately suspicious synthetic profiles and multi-layer ownership examples.

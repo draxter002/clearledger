@@ -27,6 +27,7 @@ erDiagram
     text tax_id
     tax_id_type tax_id_type
     text industry
+    decimal claimed_revenue_usd
     text website
     date incorporated_on
     business_status status

@@ -31,6 +31,10 @@ export const authResponseSchema = z.object({ user: authUserSchema }).strict();
 
 export const authProvidersSchema = z.object({ google: z.boolean() }).strict();
 
+export const screeningCategorySchema = z.enum(['sanctions', 'pep', 'adverse_media']);
+export const screeningRunTypeSchema = z.enum(['initial', 'monitoring', 'manual']);
+export const riskDecisionSchema = z.enum(['auto_approve', 'review', 'escalate']);
+
 export const googleRegistrationSchema = z
   .object({
     firstName: z.string().trim().min(1).max(100),
@@ -67,11 +71,81 @@ export const apiErrorSchema = z
   })
   .strict();
 
+export const businessIdParamsSchema = z.object({ businessId: z.string().uuid() }).strict();
+
+export const riskRuleBreakdownSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().min(1),
+    version: z.number().int().positive(),
+    weight: z.number().positive(),
+    score: z.number().int().min(0).max(100),
+    contribution: z.number().min(0).max(100),
+    reason: z.string().min(1),
+  })
+  .strict();
+
+export const riskBreakdownSchema = z
+  .object({
+    engineVersion: z.literal(1),
+    thresholds: z
+      .object({
+        autoApproveBelow: z.number().int().min(0).max(100),
+        escalateAt: z.number().int().min(0).max(100),
+      })
+      .strict(),
+    rules: z.array(riskRuleBreakdownSchema),
+  })
+  .strict();
+
+export const screeningHitSchema = z
+  .object({
+    id: z.string().uuid(),
+    runId: z.string().uuid(),
+    listName: z.string().min(1),
+    matchedName: z.string().min(1),
+    matchScore: z.number().min(0).max(100),
+    category: screeningCategorySchema,
+    resolved: z.boolean(),
+  })
+  .strict();
+
+export const screenBusinessResponseSchema = z
+  .object({
+    screeningRun: z
+      .object({
+        id: z.string().uuid(),
+        businessId: z.string().uuid(),
+        type: screeningRunTypeSchema,
+        ranAt: z.string().datetime(),
+        hits: z.array(screeningHitSchema),
+      })
+      .strict(),
+    riskAssessment: z
+      .object({
+        id: z.string().uuid(),
+        businessId: z.string().uuid(),
+        totalScore: z.number().int().min(0).max(100),
+        decision: riskDecisionSchema,
+        breakdown: riskBreakdownSchema,
+        ruleVersion: z.number().int().positive(),
+        createdAt: z.string().datetime(),
+      })
+      .strict(),
+  })
+  .strict();
+
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AuthUser = z.infer<typeof authUserSchema>;
 export type GoogleRegistrationInput = z.infer<typeof googleRegistrationSchema>;
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
+export type ScreeningCategory = z.infer<typeof screeningCategorySchema>;
+export type ScreeningRunType = z.infer<typeof screeningRunTypeSchema>;
+export type RiskDecision = z.infer<typeof riskDecisionSchema>;
+export type RiskRuleBreakdown = z.infer<typeof riskRuleBreakdownSchema>;
+export type RiskBreakdown = z.infer<typeof riskBreakdownSchema>;
+export type ScreenBusinessResponse = z.infer<typeof screenBusinessResponseSchema>;
 
 export interface ApiHealthResponse {
   status: 'ok';

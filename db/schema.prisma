@@ -96,20 +96,21 @@ model User {
 }
 
 model Business {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  legalName       String           @map("legal_name") @db.Text
-  country         String           @db.Char(2)
-  taxId           String           @map("tax_id") @db.Text
-  taxIdType       TaxIdType        @default(OTHER) @map("tax_id_type")
-  industry        String           @db.Text
-  website         String?          @db.Text
-  incorporatedOn  DateTime?        @map("incorporated_on") @db.Date
-  status          BusinessStatus   @default(DRAFT)
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  owners          Owner[]
-  screeningRuns   ScreeningRun[]
-  riskAssessments RiskAssessment[]
-  cases           Case[]
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  legalName         String           @map("legal_name") @db.Text
+  country           String           @db.Char(2)
+  taxId             String           @map("tax_id") @db.Text
+  taxIdType         TaxIdType        @default(OTHER) @map("tax_id_type")
+  industry          String           @db.Text
+  claimedRevenueUsd Decimal?         @map("claimed_revenue_usd") @db.Decimal(14, 2)
+  website           String?          @db.Text
+  incorporatedOn    DateTime?        @map("incorporated_on") @db.Date
+  status            BusinessStatus   @default(DRAFT)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  owners            Owner[]
+  screeningRuns     ScreeningRun[]
+  riskAssessments   RiskAssessment[]
+  cases             Case[]
 
   @@unique([country, taxId], map: "businesses_country_tax_id_key")
   @@index([legalName(ops: raw("gin_trgm_ops"))], type: Gin, map: "businesses_legal_name_trgm_idx")
