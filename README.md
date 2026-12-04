@@ -155,6 +155,20 @@ audit record are atomic. Cases move to **Awaiting information** while outstandin
 pending and return to **Open** after every unexpired request has been fulfilled. Case reviewers can
 view request status and download received files; auditors have read-only access.
 
+### Performance, accessibility, and responsive polish (Phase 8)
+
+Workspace routes are split into on-demand bundles, case search is debounced, and business and case
+lists adapt to smaller viewports. Keyboard users can skip to and focus the main content, reduced
+motion is respected, and charts and ownership graphs have accessible text alternatives.
+
+### Testing, deployment, and documentation (Phase 9)
+
+The Playwright end-to-end test exercises analyst sign-in, business onboarding, screening, case
+resolution, and its audit trail. Run it only against a local or disposable test database: it writes
+a synthetic business, case, and audit events. See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for
+managed-host deployment guidance and [`docs/INTERVIEW_GUIDE.md`](./docs/INTERVIEW_GUIDE.md) for the
+complete architecture and app-flow walkthrough.
+
 ### Checks
 
 After database setup, run the checks locally:
@@ -166,7 +180,14 @@ npm run format:check
 npm run type-check
 npm test
 npm run build
+npx playwright install chromium
+npm run test:e2e
 ```
+
+The end-to-end test starts the API and web development servers on ports 3002 and 4173. Set
+`DATABASE_URL`, `JWT_SECRET`, and `DEMO_USER_PASSWORD` in `.env`; the database must already be
+migrated and seeded. If `DATABASE_URL` in `.env` uses a Docker-only hostname, set
+`PLAYWRIGHT_DATABASE_URL` to a host-accessible URL for the same test database.
 
 For iterative development without containers, start PostgreSQL with `docker compose up db`, then run `npm run dev:api` and `npm run dev:web` in separate terminals.
 
@@ -176,3 +197,4 @@ For iterative development without containers, start PostgreSQL with `docker comp
 - `apps/api`: Express API for authentication, onboarding, screening, cases, and audit history.
 - `packages/shared`: shared TypeScript contracts.
 - `db`: Prisma schema, SQL migrations, seed data, ERD, and the recursive ownership query.
+- `docs`: deployment instructions and the project interview guide.
