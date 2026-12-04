@@ -15,7 +15,8 @@
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "express": "^4.21.2",
-    "jose": "^6.2.19"
+    "jose": "^6.2.19",
+    "openid-client": "^6.9.1"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",

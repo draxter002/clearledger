@@ -29,6 +29,25 @@ export const authUserSchema = z
 
 export const authResponseSchema = z.object({ user: authUserSchema }).strict();
 
+export const authProvidersSchema = z.object({ google: z.boolean() }).strict();
+
+export const googleRegistrationSchema = z
+  .object({
+    firstName: z.string().trim().min(1).max(100),
+    lastName: z.string().trim().min(1).max(100),
+    organization: z.string().trim().min(1).max(200),
+    jobTitle: z.string().trim().min(1).max(150),
+    phoneNumber: z
+      .string()
+      .trim()
+      .min(7)
+      .max(32)
+      .regex(/^\+?[0-9\s().-]+$/, 'Enter a valid phone number'),
+  })
+  .strict();
+
+export const googleRegistrationPendingSchema = z.object({ email: z.string().email() }).strict();
+
 export const paginationQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
@@ -51,6 +70,7 @@ export const apiErrorSchema = z
 export type UserRole = z.infer<typeof userRoleSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type AuthUser = z.infer<typeof authUserSchema>;
+export type GoogleRegistrationInput = z.infer<typeof googleRegistrationSchema>;
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
 export interface ApiHealthResponse {

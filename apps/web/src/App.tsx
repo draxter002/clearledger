@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AuthUser, UserRole } from '@clearledger/shared';
 import { ApiError, getCurrentUser } from './api/auth.js';
 import { AppShell } from './components/AppShell.js';
+import { GoogleRegistrationPage } from './pages/GoogleRegistrationPage.js';
 import { LoginPage } from './pages/LoginPage.js';
 import styles from './App.module.css';
 import { usePathname } from './router.js';
@@ -135,13 +136,17 @@ export default function App() {
   const sessionQuery = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: getCurrentUser,
-    enabled: !isLoginPage,
+    enabled: !isLoginPage && pathname !== '/register',
     retry: false,
     staleTime: 30_000,
   });
 
   if (isLoginPage) {
     return <LoginPage />;
+  }
+
+  if (pathname === '/register') {
+    return <GoogleRegistrationPage />;
   }
 
   if (sessionQuery.isPending) {

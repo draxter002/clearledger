@@ -81,6 +81,11 @@ model User {
   id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email         String        @unique @db.Text
   passwordHash  String?       @map("password_hash") @db.Text
+  firstName     String?       @map("first_name") @db.Text
+  lastName      String?       @map("last_name") @db.Text
+  organization  String?       @db.Text
+  jobTitle      String?       @map("job_title") @db.Text
+  phoneNumber   String?       @map("phone_number") @db.Text
   role          UserRole      @default(ANALYST)
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   assignedCases Case[]        @relation("CaseAssignee")

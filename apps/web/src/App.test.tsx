@@ -33,10 +33,12 @@ describe('App', () => {
   it('shows the sign-in form when there is no authenticated session', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        response(401, {
-          error: { code: 'unauthenticated', message: 'Authentication is required' },
-        }),
+      vi.fn().mockImplementation((path: string) =>
+        path === '/auth/providers'
+          ? response(200, { google: false })
+          : response(401, {
+              error: { code: 'unauthenticated', message: 'Authentication is required' },
+            }),
       ),
     );
 
@@ -99,6 +101,10 @@ describe('App', () => {
         });
       }
 
+      if (path === '/auth/providers') {
+        return response(200, { google: false });
+      }
+
       return response(200, {
         user: {
           id: '550e8400-e29b-41d4-a716-446655440000',
@@ -123,6 +129,71 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledWith(
       '/auth/login',
       expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    );
+  });
+
+  it('shows the Google sign-in option when the API has OAuth configured', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { google: true })));
+    window.history.replaceState({}, '', '/login');
+
+    renderApp();
+
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+      'href',
+      '/auth/google',
+    );
+  });
+
+  it('collects the required profile details before creating a Google account', async () => {
+    window.history.replaceState({}, '', '/register');
+    const user = {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      email: 'new.user@example.com',
+      role: 'analyst',
+    };
+    const fetchMock = vi.fn().mockImplementation((path: string) => {
+      if (path === '/auth/google/registration') {
+        return response(200, { email: user.email });
+      }
+
+      if (path === '/auth/google/register') {
+        return response(201, { user });
+      }
+
+      return response(200, { user });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderApp();
+
+    expect(await screen.findByText(user.email)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Taylor' } });
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Example' } });
+    fireEvent.change(screen.getByLabelText('Organization'), {
+      target: { value: 'ClearLedger Demo' },
+    });
+    fireEvent.change(screen.getByLabelText('Job title'), {
+      target: { value: 'Compliance Analyst' },
+    });
+    fireEvent.change(screen.getByLabelText('Phone number'), {
+      target: { value: '+1 (415) 555-0132' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByRole('heading', { name: 'Overview', level: 2 })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/auth/google/register',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({
+          firstName: 'Taylor',
+          lastName: 'Example',
+          organization: 'ClearLedger Demo',
+          jobTitle: 'Compliance Analyst',
+          phoneNumber: '+1 (415) 555-0132',
+        }),
+      }),
     );
   });
 });

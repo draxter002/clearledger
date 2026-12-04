@@ -42,6 +42,15 @@ Their emails are documented in [`db/README.md`](./db/README.md); the shared pass
 provides `POST /auth/login`, `POST /auth/logout`, and `GET /auth/me`. Set a unique `JWT_SECRET` of
 at least 32 bytes and a strong `DEMO_USER_PASSWORD` before using the app outside local development.
 
+Google sign-in uses OpenID Connect and requests only the `openid` and `email` scopes. To enable it,
+create a Google OAuth client for a web application and add
+`http://localhost:3001/auth/google/callback` as an authorized redirect URI. Set
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`, then run `docker compose up -d`. Existing
+accounts are matched by Google-verified email and keep their database role. New users complete a
+profile form (first name, last name, organization, job title, and phone number) and receive the
+analyst role. For deployment, configure the provider's redirect URI, `GOOGLE_REDIRECT_URI`, and
+`WEB_APP_URL` with the deployed HTTPS origins.
+
 ### Checks
 
 After database setup, run the checks locally:

@@ -26,6 +26,10 @@ services:
       DATABASE_URL: ${DATABASE_URL_DOCKER:-postgresql://clearledger:change-me-for-local-use@db:5432/clearledger}
       JWT_SECRET: ${JWT_SECRET:-local-development-jwt-secret-do-not-use-in-production}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-change-me-for-local-use}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:3001/auth/google/callback}
+      WEB_APP_URL: ${WEB_APP_URL:-http://localhost:5173}
     ports:
       - '${API_PORT:-3001}:3001'
     depends_on:

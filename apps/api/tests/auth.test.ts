@@ -1,12 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { app } from '../src/app.js';
 import { errorHandler } from '../src/middleware/error-handler.js';
 import { requireAuthentication } from '../src/middleware/authenticate.js';
 import { requireRoles } from '../src/middleware/require-roles.js';
 import { prisma } from '../src/repositories/prisma.js';
+import {
+  createGoogleRegistrationToken,
+  GOOGLE_REGISTRATION_COOKIE_NAME,
+} from '../src/services/auth-token.js';
+import { registerGoogleUser } from '../src/services/auth.service.js';
 
 const demoPassword = process.env.DEMO_USER_PASSWORD;
 if (!demoPassword) {
@@ -34,6 +40,84 @@ afterAll(async () => {
 });
 
 describe('authentication API', () => {
+  it('does not start Google OAuth without provider credentials', async () => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', '');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
+
+    try {
+      const response = await request(app).get('/auth/google');
+
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe('google_oauth_unavailable');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('returns the configured OAuth provider availability', async () => {
+    const response = await request(app).get('/auth/providers');
+
+    expect(response.status).toBe(200);
+    expect(response.body.google).toBe(
+      Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()),
+    );
+  });
+
+  it('creates an analyst account from the verified pending Google email', async () => {
+    const email = `google-${randomUUID()}@clearledger.test`;
+    const registrationToken = await createGoogleRegistrationToken(email);
+    const registrationFields = {
+      firstName: 'Taylor',
+      lastName: 'Example',
+      organization: 'ClearLedger Demo',
+      jobTitle: 'Compliance Analyst',
+      phoneNumber: '+1 (415) 555-0132',
+    };
+
+    try {
+      const response = await request(app)
+        .post('/auth/google/register')
+        .set('Cookie', `${GOOGLE_REGISTRATION_COOKIE_NAME}=${registrationToken}`)
+        .send(registrationFields);
+
+      expect(response.status).toBe(201);
+      expect(response.body.user).toMatchObject({ email, role: 'analyst' });
+      expect(response.headers['set-cookie']).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/clearledger_session=.*HttpOnly/i),
+          expect.stringMatching(/clearledger_google_registration=;/i),
+        ]),
+      );
+
+      const savedUser = await prisma.user.findUnique({
+        where: { email },
+        select: {
+          firstName: true,
+          lastName: true,
+          organization: true,
+          jobTitle: true,
+          phoneNumber: true,
+          role: true,
+        },
+      });
+      expect(savedUser).toMatchObject({ ...registrationFields, role: 'ANALYST' });
+    } finally {
+      await prisma.user.deleteMany({ where: { email } });
+    }
+  });
+
+  it('matches verified Google emails case-insensitively without changing an existing role', async () => {
+    const user = await registerGoogleUser('ADMIN@CLEARLEDGER.TEST', {
+      firstName: 'Unchanged',
+      lastName: 'Profile',
+      organization: 'Unchanged Organization',
+      jobTitle: 'Unchanged Title',
+      phoneNumber: '+1 415 555 0199',
+    });
+
+    expect(user).toMatchObject({ email: 'admin@clearledger.test', role: 'admin' });
+  });
+
   it('rejects unauthenticated requests to /auth/me', async () => {
     const response = await request(app).get('/auth/me');
 
