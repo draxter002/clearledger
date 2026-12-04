@@ -204,7 +204,11 @@ export async function saveBusinessDraft(
   }
 }
 
-export async function submitBusiness(id: string, repository = new BusinessRepository()) {
+export async function submitBusiness(
+  id: string,
+  actorId: string,
+  repository = new BusinessRepository(),
+) {
   const business = await repository.findById(id);
   if (!business) throwDraftUnavailable();
   if (business.status !== PrismaBusinessStatus.DRAFT) throwDraftUnavailable(business.status);
@@ -242,7 +246,7 @@ export async function submitBusiness(id: string, repository = new BusinessReposi
     });
   }
 
-  const updated = await repository.submitDraft(id);
+  const updated = await repository.submitDraft(id, actorId);
   if (updated.count === 0) {
     const current = await repository.findById(id);
     throwDraftUnavailable(current?.status);

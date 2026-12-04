@@ -1,4 +1,6 @@
 import {
+  CasePriority as PrismaCasePriority,
+  CaseStatus as PrismaCaseStatus,
   RiskDecision as PrismaRiskDecision,
   ScreeningCategory as PrismaScreeningCategory,
   ScreeningRunType as PrismaScreeningRunType,
@@ -42,6 +44,8 @@ export class ScreeningRepository {
     type: 'initial' | 'manual',
     matches: ScoringScreeningHit[],
     assessment: RiskScoringResult,
+    actorId?: string,
+    shouldOpenCase = false,
   ) {
     const prismaRunType =
       type === 'initial' ? PrismaScreeningRunType.INITIAL : PrismaScreeningRunType.MANUAL;
@@ -87,6 +91,50 @@ export class ScreeningRepository {
           ruleVersion: assessment.ruleVersion,
         },
       });
+
+      if (shouldOpenCase && assessment.decision !== 'auto_approve') {
+        await transaction.$queryRaw<{ locked: boolean }[]>`
+          SELECT pg_advisory_xact_lock(hashtextextended(${businessId}, 0)) IS NULL AS locked
+        `;
+        const activeCase = await transaction.case.findFirst({
+          where: { businessId, status: { not: PrismaCaseStatus.CLOSED } },
+          select: { id: true },
+        });
+
+        if (!activeCase) {
+          const priority =
+            assessment.decision === 'review'
+              ? PrismaCasePriority.MEDIUM
+              : assessment.totalScore >= 90
+                ? PrismaCasePriority.CRITICAL
+                : PrismaCasePriority.HIGH;
+          const createdCase = await transaction.case.create({
+            data: {
+              businessId,
+              status:
+                assessment.decision === 'escalate'
+                  ? PrismaCaseStatus.ESCALATED
+                  : PrismaCaseStatus.OPEN,
+              priority,
+            },
+            select: { id: true },
+          });
+          await transaction.auditEvent.create({
+            data: {
+              entityType: 'case',
+              entityId: createdCase.id,
+              ...(actorId ? { actorId } : {}),
+              action: 'case.created',
+              after: {
+                status: assessment.decision === 'escalate' ? 'escalated' : 'open',
+                priority: priority.toLowerCase(),
+                assigneeId: null,
+                slaDueAt: null,
+              },
+            },
+          });
+        }
+      }
 
       return {
         screeningRun: {

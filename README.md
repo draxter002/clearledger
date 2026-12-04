@@ -97,6 +97,24 @@ The authenticated API provides paginated `GET /businesses`, `POST /businesses` t
 in canonical formats; tax-ID type is derived from the country code. Draft owner updates are applied
 transactionally.
 
+### Case management and audit trail (Phase 5)
+
+Screening a submitted or active business that requires review opens one active case for that
+business. Review cases start open at medium priority; escalated results open in the escalated status
+with high or critical priority based on score. Re-screening does not create another case while one
+remains active. A seeded high-risk case is available in the queue after database setup.
+
+Admins and analysts can use **Cases** to filter and paginate the queue, review business owners,
+screening matches and risk rules, assign cases, set an SLA due date, change priority, move cases
+through their workflow, and add notes. Closing a case is terminal. Case updates, comments, and their
+audit events are committed atomically. Auditors can read case details and case history but cannot
+change cases or add notes.
+
+The authenticated API provides `GET /cases` with status, priority, assignee, business-name, sort,
+and pagination filters; `GET /cases/:caseId`; `GET /cases/assignees`; `PATCH /cases/:caseId`;
+`POST /cases/:caseId/comments`; and `GET /cases/:caseId/audit`. Admins and auditors can view the
+global, filterable `GET /audit` log. Audit events are append-only.
+
 ### Checks
 
 After database setup, run the checks locally:
@@ -115,6 +133,6 @@ For iterative development without containers, start PostgreSQL with `docker comp
 ## Workspace layout
 
 - `apps/web`: React, Vite, and CSS Modules frontend.
-- `apps/api`: Express health-check API.
+- `apps/api`: Express API for authentication, onboarding, screening, cases, and audit history.
 - `packages/shared`: shared TypeScript contracts.
 - `db`: Prisma schema, SQL migrations, seed data, ERD, and the recursive ownership query.

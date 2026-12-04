@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { hash } from 'bcryptjs';
 import { Prisma, PrismaClient } from '@prisma/client';
 import {
+  CasePriority,
+  CaseStatus,
   BusinessStatus,
   RiskDecision,
   ScreeningCategory,
@@ -282,6 +284,7 @@ const sampleAssessment: Prisma.RiskAssessmentCreateManyInput = {
   },
   ruleVersion: 1,
 };
+const sampleCaseId = stableUuid('case', 'seed-risk-41');
 
 async function seed(): Promise<void> {
   const demoPassword = process.env.DEMO_USER_PASSWORD;
@@ -322,12 +325,68 @@ async function seed(): Promise<void> {
         data: [sampleAssessment],
         skipDuplicates: true,
       });
+      const sampleCaseDueAt = new Date('2027-01-01T00:00:00.000Z');
+      const existingSampleCase = await transaction.case.findUnique({
+        where: { id: sampleCaseId },
+        select: { status: true },
+      });
+      await transaction.case.upsert({
+        where: { id: sampleCaseId },
+        create: {
+          id: sampleCaseId,
+          businessId: stableUuid('business', '41'),
+          status: CaseStatus.ESCALATED,
+          priority: CasePriority.CRITICAL,
+          assigneeId: stableUuid('user', 'analyst-1'),
+          slaDueAt: sampleCaseDueAt,
+        },
+        update: {
+          status: CaseStatus.ESCALATED,
+          priority: CasePriority.CRITICAL,
+          assigneeId: stableUuid('user', 'analyst-1'),
+          slaDueAt: sampleCaseDueAt,
+        },
+      });
+      await transaction.auditEvent.createMany({
+        data: [
+          {
+            id: stableUuid('audit-event', 'seed-case-created'),
+            entityType: 'case',
+            entityId: sampleCaseId,
+            actorId: stableUuid('user', 'admin'),
+            action: 'case.created',
+            after: {
+              status: 'escalated',
+              priority: 'critical',
+              assigneeId: stableUuid('user', 'analyst-1'),
+              slaDueAt: sampleCaseDueAt.toISOString(),
+            },
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (existingSampleCase && existingSampleCase.status !== CaseStatus.ESCALATED) {
+        await transaction.auditEvent.createMany({
+          data: [
+            {
+              id: stableUuid('audit-event', 'seed-case-escalated'),
+              entityType: 'case',
+              entityId: sampleCaseId,
+              actorId: stableUuid('user', 'admin'),
+              action: 'case.status_changed',
+              before: { status: existingSampleCase.status.toLowerCase() },
+              after: { status: 'escalated' },
+            },
+          ],
+          skipDuplicates: true,
+        });
+      }
     },
     { timeout: 30_000 },
   );
 
   console.info(
-    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, and ${rules.length} rules.`,
+    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, ${rules.length} rules, and a sample high-priority case.`,
   );
 }
 

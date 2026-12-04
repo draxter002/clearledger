@@ -36,6 +36,15 @@ export const screeningRunTypeSchema = z.enum(['initial', 'monitoring', 'manual']
 export const riskDecisionSchema = z.enum(['auto_approve', 'review', 'escalate']);
 export const businessStatusSchema = z.enum(['draft', 'pending', 'active', 'rejected']);
 export const taxIdTypeSchema = z.enum(['ein', 'vat', 'gstin', 'other']);
+export const caseStatusSchema = z.enum([
+  'open',
+  'in_review',
+  'awaiting_information',
+  'escalated',
+  'resolved',
+  'closed',
+]);
+export const casePrioritySchema = z.enum(['low', 'medium', 'high', 'critical']);
 
 const countryCodeSchema = z
   .string()
@@ -229,6 +238,175 @@ export const businessListResponseSchema = z
   })
   .strict();
 
+export const caseAssigneeSchema = z
+  .object({
+    id: z.string().uuid(),
+    email: z.string().email(),
+  })
+  .strict();
+
+export const caseCommentSchema = z
+  .object({
+    id: z.string().uuid(),
+    body: z.string(),
+    createdAt: z.string().datetime(),
+    author: caseAssigneeSchema,
+  })
+  .strict();
+
+export const screeningHitSchema = z
+  .object({
+    id: z.string().uuid(),
+    runId: z.string().uuid(),
+    listName: z.string().min(1),
+    matchedName: z.string().min(1),
+    matchScore: z.number().min(0).max(100),
+    category: screeningCategorySchema,
+    resolved: z.boolean(),
+  })
+  .strict();
+
+export const caseOwnerSummarySchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    nationality: countryCodeSchema.nullable(),
+    ownershipPct: z.number().min(0).max(100),
+  })
+  .strict();
+
+export const caseRiskAssessmentSchema = z
+  .object({
+    id: z.string().uuid(),
+    totalScore: z.number().int().min(0).max(100),
+    decision: riskDecisionSchema,
+    breakdown: z.unknown(),
+    ruleVersion: z.number().int().positive(),
+    createdAt: z.string().datetime(),
+  })
+  .strict();
+
+export const caseScreeningRunSchema = z
+  .object({
+    id: z.string().uuid(),
+    type: screeningRunTypeSchema,
+    ranAt: z.string().datetime(),
+    hits: z.array(screeningHitSchema),
+  })
+  .strict();
+
+export const caseListItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    businessId: z.string().uuid(),
+    businessName: z.string(),
+    country: countryCodeSchema,
+    status: caseStatusSchema,
+    priority: casePrioritySchema,
+    assignee: caseAssigneeSchema.nullable(),
+    riskScore: z.number().int().min(0).max(100).nullable(),
+    riskDecision: riskDecisionSchema.nullable(),
+    slaDueAt: z.string().datetime().nullable(),
+    openedAt: z.string().datetime(),
+    closedAt: z.string().datetime().nullable(),
+  })
+  .strict();
+
+export const caseListResponseSchema = z
+  .object({
+    cases: z.array(caseListItemSchema),
+    pagination: z
+      .object({
+        page: z.number().int().positive(),
+        pageSize: z.number().int().positive(),
+        total: z.number().int().nonnegative(),
+        totalPages: z.number().int().nonnegative(),
+        hasNextPage: z.boolean(),
+        hasPreviousPage: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const caseDetailSchema = z
+  .object({
+    id: z.string().uuid(),
+    businessId: z.string().uuid(),
+    status: caseStatusSchema,
+    priority: casePrioritySchema,
+    assignee: caseAssigneeSchema.nullable(),
+    slaDueAt: z.string().datetime().nullable(),
+    openedAt: z.string().datetime(),
+    closedAt: z.string().datetime().nullable(),
+    business: z
+      .object({
+        id: z.string().uuid(),
+        legalName: z.string(),
+        country: countryCodeSchema,
+        industry: z.string(),
+        owners: z.array(caseOwnerSummarySchema),
+      })
+      .strict(),
+    riskAssessment: caseRiskAssessmentSchema.nullable(),
+    screeningRun: caseScreeningRunSchema.nullable(),
+    comments: z.array(caseCommentSchema),
+  })
+  .strict();
+
+export const caseAssigneesResponseSchema = z
+  .object({ assignees: z.array(caseAssigneeSchema) })
+  .strict();
+
+export const auditEventSchema = z
+  .object({
+    id: z.string().uuid(),
+    entityType: z.string().min(1),
+    entityId: z.string().uuid(),
+    actor: caseAssigneeSchema.nullable(),
+    action: z.string().min(1),
+    before: z.unknown().nullable(),
+    after: z.unknown().nullable(),
+    at: z.string().datetime(),
+  })
+  .strict();
+
+export const auditListResponseSchema = z
+  .object({
+    events: z.array(auditEventSchema),
+    pagination: z
+      .object({
+        page: z.number().int().positive(),
+        pageSize: z.number().int().positive(),
+        total: z.number().int().nonnegative(),
+        totalPages: z.number().int().nonnegative(),
+        hasNextPage: z.boolean(),
+        hasPreviousPage: z.boolean(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const caseUpdateInputSchema = z
+  .object({
+    status: caseStatusSchema.optional(),
+    priority: casePrioritySchema.optional(),
+    assigneeId: z.string().uuid().nullable().optional(),
+    slaDueAt: z.string().datetime({ offset: true }).nullable().optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (Object.values(value).every((field) => field === undefined)) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Provide at least one case field to update',
+      });
+    }
+  });
+
+export const caseCommentInputSchema = z
+  .object({ body: z.string().trim().min(1).max(5000) })
+  .strict();
+
 export const googleRegistrationSchema = z
   .object({
     firstName: z.string().trim().min(1).max(100),
@@ -260,6 +438,26 @@ export const businessListQuerySchema = paginationQuerySchema
   })
   .strict();
 
+export const caseQueueQuerySchema = paginationQuerySchema
+  .extend({
+    status: caseStatusSchema.optional(),
+    priority: casePrioritySchema.optional(),
+    assignee: z.union([z.enum(['mine', 'unassigned']), z.string().uuid()]).optional(),
+    search: z.string().trim().min(1).max(100).optional(),
+    sort: z.enum(['openedAt', 'slaDueAt', 'priority', 'status']).default('openedAt'),
+    order: z.enum(['asc', 'desc']).default('desc'),
+  })
+  .strict();
+
+export const auditListQuerySchema = paginationQuerySchema
+  .extend({
+    entityType: z.enum(['case', 'business']).optional(),
+    entityId: z.string().uuid().optional(),
+    actorId: z.string().uuid().optional(),
+    action: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
 export const apiErrorSchema = z
   .object({
     error: z
@@ -273,6 +471,7 @@ export const apiErrorSchema = z
   .strict();
 
 export const businessIdParamsSchema = z.object({ businessId: z.string().uuid() }).strict();
+export const caseIdParamsSchema = z.object({ caseId: z.string().uuid() }).strict();
 
 export const riskRuleBreakdownSchema = z
   .object({
@@ -296,18 +495,6 @@ export const riskBreakdownSchema = z
       })
       .strict(),
     rules: z.array(riskRuleBreakdownSchema),
-  })
-  .strict();
-
-export const screeningHitSchema = z
-  .object({
-    id: z.string().uuid(),
-    runId: z.string().uuid(),
-    listName: z.string().min(1),
-    matchedName: z.string().min(1),
-    matchScore: z.number().min(0).max(100),
-    category: screeningCategorySchema,
-    resolved: z.boolean(),
   })
   .strict();
 
@@ -357,6 +544,17 @@ export type OnboardedBusiness = z.infer<typeof onboardedBusinessSchema>;
 export type BusinessListQuery = z.infer<typeof businessListQuerySchema>;
 export type BusinessListItem = z.infer<typeof businessListItemSchema>;
 export type BusinessListResponse = z.infer<typeof businessListResponseSchema>;
+export type CaseStatus = z.infer<typeof caseStatusSchema>;
+export type CasePriority = z.infer<typeof casePrioritySchema>;
+export type CaseQueueQuery = z.infer<typeof caseQueueQuerySchema>;
+export type CaseListItem = z.infer<typeof caseListItemSchema>;
+export type CaseDetail = z.infer<typeof caseDetailSchema>;
+export type CaseAssignee = z.infer<typeof caseAssigneeSchema>;
+export type CaseUpdateInput = z.infer<typeof caseUpdateInputSchema>;
+export type CaseCommentInput = z.infer<typeof caseCommentInputSchema>;
+export type AuditEvent = z.infer<typeof auditEventSchema>;
+export type AuditListQuery = z.infer<typeof auditListQuerySchema>;
+export type AuditListResponse = z.infer<typeof auditListResponseSchema>;
 
 export interface ApiHealthResponse {
   status: 'ok';

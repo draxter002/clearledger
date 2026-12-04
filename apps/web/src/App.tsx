@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { AuthUser, UserRole } from '@clearledger/shared';
 import { ApiError, getCurrentUser } from './api/auth.js';
 import { AppShell } from './components/AppShell.js';
+import { AuditPage } from './pages/AuditPage.js';
 import { BusinessesPage } from './pages/BusinessesPage.js';
+import { CaseDetailPage } from './pages/CaseDetailPage.js';
+import { CasesPage } from './pages/CasesPage.js';
 import { BusinessOnboardingPage } from './pages/BusinessOnboardingPage.js';
 import { GoogleRegistrationPage } from './pages/GoogleRegistrationPage.js';
 import { LoginPage } from './pages/LoginPage.js';
@@ -24,7 +27,7 @@ const pages = [
     title: 'Cases',
     roles: allRoles,
     description: 'Review the work queue and follow decisions through resolution.',
-    phase: 'Case workflows arrive in Phase 5',
+    phase: 'Case management',
   },
   {
     path: '/businesses',
@@ -45,7 +48,7 @@ const pages = [
     title: 'Audit trail',
     roles: ['admin', 'auditor'] as UserRole[],
     description: 'Review the immutable record of compliance decisions.',
-    phase: 'Audit timeline arrives in Phase 5',
+    phase: 'Immutable audit trail',
   },
 ] as const;
 
@@ -165,17 +168,21 @@ export default function App() {
 
   const user = sessionQuery.data;
   const businessDraftMatch = pathname.match(/^\/businesses\/([^/]+)$/);
+  const caseDetailMatch = pathname.match(/^\/cases\/([^/]+)$/);
   const isBusinessRoute =
     pathname === '/businesses' || pathname === '/businesses/new' || businessDraftMatch !== null;
   const isRestrictedBusinessRoute = isBusinessRoute && user.role === 'auditor';
   const activePage = pages.find((page) => page.path === pathname);
+  const activePath = isBusinessRoute ? '/businesses' : caseDetailMatch ? '/cases' : pathname;
   const title =
     pathname === '/businesses/new' || businessDraftMatch
       ? 'Business onboarding'
-      : (activePage?.title ?? 'Workspace');
+      : caseDetailMatch
+        ? 'Case details'
+        : (activePage?.title ?? 'Workspace');
 
   return (
-    <AppShell activePath={isBusinessRoute ? '/businesses' : pathname} title={title} user={user}>
+    <AppShell activePath={activePath} title={title} user={user}>
       {isRestrictedBusinessRoute ? (
         <WorkspacePage path="/businesses" user={user} />
       ) : pathname === '/businesses' ? (
@@ -184,6 +191,12 @@ export default function App() {
         <BusinessOnboardingPage />
       ) : businessDraftMatch ? (
         <BusinessOnboardingPage businessId={businessDraftMatch[1]} />
+      ) : pathname === '/cases' ? (
+        <CasesPage />
+      ) : caseDetailMatch ? (
+        <CaseDetailPage caseId={caseDetailMatch[1]} role={user.role} />
+      ) : pathname === '/audit' && (user.role === 'admin' || user.role === 'auditor') ? (
+        <AuditPage />
       ) : (
         <WorkspacePage path={pathname} user={user} />
       )}

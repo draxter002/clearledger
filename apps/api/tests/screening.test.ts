@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ScreeningCategory } from '@prisma/client';
+import { BusinessStatus, ScreeningCategory } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { screenBusinessResponseSchema } from '@clearledger/shared';
@@ -36,6 +36,7 @@ beforeAll(async () => {
       country: 'US',
       taxId: `US-SCREEN-${testId}`,
       industry: 'technology',
+      status: BusinessStatus.PENDING,
       incorporatedOn: new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1)),
       claimedRevenueUsd: 1_250_000,
       owners: {
@@ -107,6 +108,21 @@ describe('business screening API', () => {
     expect(second.body.screeningRun.type).toBe('manual');
     expect(await prisma.screeningRun.count({ where: { businessId: id } })).toBe(2);
     expect(await prisma.riskAssessment.count({ where: { businessId: id } })).toBe(2);
+    expect(await prisma.case.count({ where: { businessId: id } })).toBe(1);
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          entityType: 'case',
+          entityId: (
+            await prisma.case.findFirstOrThrow({
+              where: { businessId: id },
+              select: { id: true },
+            })
+          ).id,
+          action: 'case.created',
+        },
+      }),
+    ).toBe(1);
   });
 
   it('rejects malformed business identifiers and prevents auditor writes', async () => {

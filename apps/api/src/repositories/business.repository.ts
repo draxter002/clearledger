@@ -95,10 +95,25 @@ export class BusinessRepository {
     });
   }
 
-  submitDraft(id: string) {
-    return this.client.business.updateMany({
-      where: { id, status: BusinessStatus.DRAFT },
-      data: { status: BusinessStatus.PENDING },
+  submitDraft(id: string, actorId: string) {
+    return this.client.$transaction(async (transaction) => {
+      const updated = await transaction.business.updateMany({
+        where: { id, status: BusinessStatus.DRAFT },
+        data: { status: BusinessStatus.PENDING },
+      });
+      if (updated.count === 0) return updated;
+
+      await transaction.auditEvent.create({
+        data: {
+          entityType: 'business',
+          entityId: id,
+          actorId,
+          action: 'business.status_changed',
+          before: { status: 'draft' },
+          after: { status: 'pending' },
+        },
+      });
+      return updated;
     });
   }
 

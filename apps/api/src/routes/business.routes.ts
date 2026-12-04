@@ -5,7 +5,7 @@ import {
   businessListQuerySchema,
 } from '@clearledger/shared';
 import { asyncHandler } from '../middleware/async-handler.js';
-import { requireAuthentication } from '../middleware/authenticate.js';
+import { getUser, requireAuthentication } from '../middleware/authenticate.js';
 import { requireRoles } from '../middleware/require-roles.js';
 import { validateBody } from '../middleware/validate-body.js';
 import { validateParams } from '../middleware/validate-params.js';
@@ -73,7 +73,7 @@ businessRouter.post(
   validateParams(businessIdParamsSchema),
   asyncHandler(async (request, response) => {
     const { businessId } = businessIdParamsSchema.parse(request.params);
-    response.status(200).json(await submitBusiness(businessId));
+    response.status(200).json(await submitBusiness(businessId, getUser(request).id));
   }),
 );
 
@@ -84,7 +84,7 @@ businessRouter.post(
   validateParams(businessIdParamsSchema),
   asyncHandler(async (request, response) => {
     const { businessId } = businessIdParamsSchema.parse(request.params);
-    const result = await screenAndAssessBusiness(businessId);
+    const result = await screenAndAssessBusiness(businessId, getUser(request).id);
     response.status(201).json(result);
   }),
 );

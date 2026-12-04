@@ -1,4 +1,7 @@
-import type { ScreeningCategory as PrismaScreeningCategory } from '@prisma/client';
+import {
+  BusinessStatus as PrismaBusinessStatus,
+  type ScreeningCategory as PrismaScreeningCategory,
+} from '@prisma/client';
 import type { ScreeningCategory } from '@clearledger/shared';
 import { AppError } from '../middleware/app-error.js';
 import { evaluateRiskScore, type ScoringScreeningHit } from '../scoring/risk-scoring.js';
@@ -77,6 +80,7 @@ function getLatestActiveRules(rules: Awaited<ReturnType<ScreeningRepository['fin
 
 export async function screenAndAssessBusiness(
   businessId: string,
+  actorId?: string,
   repository = new ScreeningRepository(),
 ) {
   const [business, rules, watchlistEntries] = await Promise.all([
@@ -116,5 +120,13 @@ export async function screenAndAssessBusiness(
   });
   const runType = business.screeningRuns.length === 0 ? 'initial' : 'manual';
 
-  return repository.saveScreeningAndAssessment(business.id, runType, matches, score);
+  return repository.saveScreeningAndAssessment(
+    business.id,
+    runType,
+    matches,
+    score,
+    actorId,
+    business.status !== PrismaBusinessStatus.DRAFT &&
+      business.status !== PrismaBusinessStatus.REJECTED,
+  );
 }

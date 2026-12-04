@@ -2,7 +2,9 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './routes/auth.routes.js';
+import { auditRouter } from './routes/audit.routes.js';
 import { businessRouter } from './routes/business.routes.js';
+import { caseRouter } from './routes/case.routes.js';
 
 export const app = express();
 
@@ -16,5 +18,7 @@ app.get('/health', (_request, response) => {
 
 app.use('/auth', authRouter);
 app.use('/businesses', businessRouter);
+app.use('/cases', caseRouter);
+app.use('/audit', auditRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
