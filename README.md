@@ -166,8 +166,9 @@ motion is respected, and charts and ownership graphs have accessible text altern
 The Playwright end-to-end test exercises analyst sign-in, business onboarding, screening, case
 resolution, and its audit trail. Run it only against a local or disposable test database: it writes
 a synthetic business, case, and audit events. See [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) for
-managed-host deployment guidance and [`docs/INTERVIEW_GUIDE.md`](./docs/INTERVIEW_GUIDE.md) for the
-complete architecture and app-flow walkthrough.
+managed-host deployment guidance, [`docs/INTERVIEW_GUIDE.md`](./docs/INTERVIEW_GUIDE.md) for an
+interview-oriented walkthrough, and [`docs/PROJECT_EXPLAINED.md`](./docs/PROJECT_EXPLAINED.md) for
+a code-verified explanation of the product, architecture, flows, and known gaps.
 
 ### Checks
 
@@ -197,4 +198,4 @@ For iterative development without containers, start PostgreSQL with `docker comp
 - `apps/api`: Express API for authentication, onboarding, screening, cases, and audit history.
 - `packages/shared`: shared TypeScript contracts.
 - `db`: Prisma schema, SQL migrations, seed data, ERD, and the recursive ownership query.
-- `docs`: deployment instructions and the project interview guide.
+- `docs`: deployment instructions, interview guide, and code-verified project explanation.
