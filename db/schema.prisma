@@ -187,17 +187,32 @@ model Rule {
 }
 
 model RiskAssessment {
-  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  businessId  String       @map("business_id") @db.Uuid
-  totalScore  Int          @map("total_score") @db.SmallInt
-  decision    RiskDecision
-  breakdown   Json         @db.JsonB
-  ruleVersion Int          @map("rule_version")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  businessId       String        @map("business_id") @db.Uuid
+  totalScore       Int           @map("total_score") @db.SmallInt
+  decision         RiskDecision
+  breakdown        Json          @db.JsonB
+  ruleVersion      Int           @map("rule_version")
+  thresholdVersion Int           @default(1) @map("threshold_version")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  business         Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  riskThreshold    RiskThreshold @relation(fields: [thresholdVersion], references: [version], onDelete: Restrict)
 
   @@index([businessId, createdAt(sort: Desc)], map: "risk_assessments_business_created_idx")
   @@map("risk_assessments")
+}
+
+model RiskThreshold {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version          Int              @unique
+  autoApproveBelow Int              @map("auto_approve_below") @db.SmallInt
+  escalateAt       Int              @map("escalate_at") @db.SmallInt
+  active           Boolean          @default(true)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  assessments      RiskAssessment[]
+
+  @@index([active, version(sort: Desc)], map: "risk_thresholds_active_version_idx")
+  @@map("risk_thresholds")
 }
 
 model Case {

@@ -34,6 +34,115 @@ export const authProvidersSchema = z.object({ google: z.boolean() }).strict();
 export const screeningCategorySchema = z.enum(['sanctions', 'pep', 'adverse_media']);
 export const screeningRunTypeSchema = z.enum(['initial', 'monitoring', 'manual']);
 export const riskDecisionSchema = z.enum(['auto_approve', 'review', 'escalate']);
+function validateRiskThresholdOrder(
+  value: { autoApproveBelow: number; escalateAt: number },
+  context: z.RefinementCtx,
+): void {
+  if (value.autoApproveBelow >= value.escalateAt) {
+    context.addIssue({
+      code: 'custom',
+      path: ['escalateAt'],
+      message: 'Escalation threshold must be above the auto-approval threshold',
+    });
+  }
+}
+
+export const riskThresholdInputSchema = z
+  .object({
+    autoApproveBelow: z.number().int().min(0).max(99),
+    escalateAt: z.number().int().min(1).max(100),
+  })
+  .strict()
+  .superRefine(validateRiskThresholdOrder);
+export const riskThresholdSettingsSchema = z
+  .object({
+    version: z.number().int().positive(),
+    autoApproveBelow: z.number().int().min(0).max(99),
+    escalateAt: z.number().int().min(1).max(100),
+  })
+  .strict()
+  .superRefine(validateRiskThresholdOrder);
+export const riskRuleSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().min(1),
+    weight: z.number().positive().max(100),
+    version: z.number().int().positive(),
+  })
+  .strict();
+export const riskRuleUpdateInputSchema = z
+  .object({
+    weight: z
+      .number()
+      .finite()
+      .min(0.001)
+      .max(99.995)
+      .refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-8, {
+        message: 'Rule weight can have at most three decimal places',
+      }),
+  })
+  .strict();
+export const riskRulesResponseSchema = z
+  .object({
+    rules: z.array(riskRuleSchema),
+    thresholds: riskThresholdSettingsSchema,
+  })
+  .strict();
+export const riskRuleListResponseSchema = z.object({ rules: z.array(riskRuleSchema) }).strict();
+export const riskSimulationResponseSchema = z
+  .object({
+    sampleSize: z.number().int().nonnegative(),
+    counts: z
+      .object({
+        auto_approve: z.number().int().nonnegative(),
+        review: z.number().int().nonnegative(),
+        escalate: z.number().int().nonnegative(),
+      })
+      .strict(),
+  })
+  .strict();
+export const dashboardStatsSchema = z
+  .object({
+    queueDepth: z.number().int().nonnegative(),
+    casesByStatus: z
+      .object({
+        open: z.number().int().nonnegative(),
+        in_review: z.number().int().nonnegative(),
+        awaiting_information: z.number().int().nonnegative(),
+        escalated: z.number().int().nonnegative(),
+        resolved: z.number().int().nonnegative(),
+        closed: z.number().int().nonnegative(),
+      })
+      .strict(),
+    averageReviewHours: z.number().nonnegative().nullable(),
+    riskDistribution: z
+      .object({
+        auto_approve: z.number().int().nonnegative(),
+        review: z.number().int().nonnegative(),
+        escalate: z.number().int().nonnegative(),
+      })
+      .strict(),
+  })
+  .strict();
+export const ownershipGraphResponseSchema = z
+  .object({
+    business: z.object({ id: z.string().uuid(), legalName: z.string() }).strict(),
+    owners: z.array(
+      z
+        .object({
+          businessId: z.string().uuid(),
+          id: z.string().uuid(),
+          name: z.string(),
+          parentOwnerId: z.string().uuid().nullable(),
+          ownershipPct: z.number().min(0).max(100),
+          effectiveOwnershipPct: z.number().min(0).max(100),
+          depth: z.number().int().positive(),
+          path: z.string().min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
 export const businessStatusSchema = z.enum(['draft', 'pending', 'active', 'rejected']);
 export const taxIdTypeSchema = z.enum(['ein', 'vat', 'gstin', 'other']);
 export const caseStatusSchema = z.enum([
@@ -282,6 +391,7 @@ export const caseRiskAssessmentSchema = z
     decision: riskDecisionSchema,
     breakdown: z.unknown(),
     ruleVersion: z.number().int().positive(),
+    thresholdVersion: z.number().int().positive(),
     createdAt: z.string().datetime(),
   })
   .strict();
@@ -451,7 +561,7 @@ export const caseQueueQuerySchema = paginationQuerySchema
 
 export const auditListQuerySchema = paginationQuerySchema
   .extend({
-    entityType: z.enum(['case', 'business']).optional(),
+    entityType: z.enum(['case', 'business', 'risk_rule', 'risk_threshold']).optional(),
     entityId: z.string().uuid().optional(),
     actorId: z.string().uuid().optional(),
     action: z.string().trim().min(1).max(100).optional(),
@@ -471,6 +581,7 @@ export const apiErrorSchema = z
   .strict();
 
 export const businessIdParamsSchema = z.object({ businessId: z.string().uuid() }).strict();
+export const riskRuleIdParamsSchema = z.object({ ruleId: z.string().uuid() }).strict();
 export const caseIdParamsSchema = z.object({ caseId: z.string().uuid() }).strict();
 
 export const riskRuleBreakdownSchema = z
@@ -490,6 +601,7 @@ export const riskBreakdownSchema = z
     engineVersion: z.literal(1),
     thresholds: z
       .object({
+        version: z.number().int().positive(),
         autoApproveBelow: z.number().int().min(0).max(100),
         escalateAt: z.number().int().min(0).max(100),
       })
@@ -517,6 +629,7 @@ export const screenBusinessResponseSchema = z
         decision: riskDecisionSchema,
         breakdown: riskBreakdownSchema,
         ruleVersion: z.number().int().positive(),
+        thresholdVersion: z.number().int().positive(),
         createdAt: z.string().datetime(),
       })
       .strict(),
@@ -531,6 +644,13 @@ export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export type ScreeningCategory = z.infer<typeof screeningCategorySchema>;
 export type ScreeningRunType = z.infer<typeof screeningRunTypeSchema>;
 export type RiskDecision = z.infer<typeof riskDecisionSchema>;
+export type RiskThresholdInput = z.infer<typeof riskThresholdInputSchema>;
+export type RiskThresholdSettings = z.infer<typeof riskThresholdSettingsSchema>;
+export type RiskRule = z.infer<typeof riskRuleSchema>;
+export type RiskRulesResponse = z.infer<typeof riskRulesResponseSchema>;
+export type RiskSimulationResponse = z.infer<typeof riskSimulationResponseSchema>;
+export type DashboardStats = z.infer<typeof dashboardStatsSchema>;
+export type OwnershipGraphResponse = z.infer<typeof ownershipGraphResponseSchema>;
 export type RiskRuleBreakdown = z.infer<typeof riskRuleBreakdownSchema>;
 export type RiskBreakdown = z.infer<typeof riskBreakdownSchema>;
 export type ScreenBusinessResponse = z.infer<typeof screenBusinessResponseSchema>;

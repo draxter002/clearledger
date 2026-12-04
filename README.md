@@ -75,11 +75,11 @@ The scoring engine evaluates six pure, explainable rules. Current seeded weights
 | Ownership opacity | Missing owners, unnamed owners, and deeper structures receive increasing scores; broken/cyclic ownership records score 100.                                                                                       |
 | Website signals   | Missing/invalid websites, generic placeholders, name mismatches, and matching hostnames receive distinct scores.                                                                                                  |
 
-The weighted total is rounded to an integer. Scores below 30 are auto-approved, 30–69 require
-review, and 70 or higher are escalated. The response includes each rule's score, weight,
-contribution, reason, and rule version. It also persists the exact rule versions in the assessment
-breakdown; the assessment's `ruleVersion` records the highest active rule version used. The
-claimed-revenue field is optional and denominated in USD; the prototype has no FX conversion.
+The weighted total is rounded to an integer. By default, scores below 30 are auto-approved, 30–69
+require review, and 70 or higher are escalated. The response includes each rule's score, weight,
+contribution, reason, and rule version. It also persists the exact rule versions and threshold
+version in the assessment breakdown; `ruleVersion` records the highest active rule version used.
+The claimed-revenue field is optional and denominated in USD; the prototype has no FX conversion.
 Thresholds and country/industry tiers are demo policy and must not be used for real-world decisions.
 
 ### Business onboarding (Phase 4)
@@ -114,6 +114,26 @@ The authenticated API provides `GET /cases` with status, priority, assignee, bus
 and pagination filters; `GET /cases/:caseId`; `GET /cases/assignees`; `PATCH /cases/:caseId`;
 `POST /cases/:caseId/comments`; and `GET /cases/:caseId/audit`. Admins and auditors can view the
 global, filterable `GET /audit` log. Audit events are append-only.
+
+### Dashboard, simulator, and ownership graph (Phase 6)
+
+The **Overview** dashboard shows the active case queue, average time to close, case status counts,
+and the latest risk decision per business. Admins, analysts, and auditors can use
+`GET /dashboard/stats`.
+
+Admins can use **Rules** to edit the six active rule weights and decision thresholds. Changing a
+weight proportionally adjusts the other active weights; each save creates new rule versions and
+audit entries. Threshold updates are also versioned and audited.
+`GET /rules` lists the active configuration, `PUT /rules/:ruleId` changes a rule weight, and
+`PUT /rules/thresholds` creates a threshold version. Admin-only write access is enforced by the
+API. The simulator accepts proposed thresholds at `POST /simulate` and projects auto-approval,
+review, and escalation counts using each business's latest stored assessment without changing
+saved decisions.
+
+The ownership graph is available from a case's **View ownership graph** link. It uses the recursive
+ownership query and displays each owner's direct and effective ownership percentages by layer.
+Admins, analysts, and auditors can access `GET /businesses/:businessId/ownership-graph`; the graph
+is interactive and read-only.
 
 ### Checks
 

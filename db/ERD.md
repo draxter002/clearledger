@@ -10,6 +10,7 @@ erDiagram
   BUSINESSES ||--o{ SCREENING_RUNS : screened_by
   SCREENING_RUNS ||--o{ SCREENING_HITS : produces
   BUSINESSES ||--o{ RISK_ASSESSMENTS : assessed_by
+  RISK_THRESHOLDS ||--o{ RISK_ASSESSMENTS : versions
   BUSINESSES ||--o{ CASES : reviewed_in
   CASES ||--o{ CASE_COMMENTS : contains
 
@@ -80,6 +81,15 @@ erDiagram
     risk_decision decision
     jsonb breakdown
     int rule_version
+    int threshold_version FK
+    timestamptz created_at
+  }
+  RISK_THRESHOLDS {
+    uuid id PK
+    int version UK
+    int auto_approve_below
+    int escalate_at
+    boolean active
     timestamptz created_at
   }
   CASES {

@@ -5,6 +5,9 @@ import { authRouter } from './routes/auth.routes.js';
 import { auditRouter } from './routes/audit.routes.js';
 import { businessRouter } from './routes/business.routes.js';
 import { caseRouter } from './routes/case.routes.js';
+import { dashboardRouter } from './routes/dashboard.routes.js';
+import { rulesRouter } from './routes/rules.routes.js';
+import { simulationRouter } from './routes/simulation.routes.js';
 
 export const app = express();
 
@@ -20,5 +23,8 @@ app.use('/auth', authRouter);
 app.use('/businesses', businessRouter);
 app.use('/cases', caseRouter);
 app.use('/audit', auditRouter);
+app.use('/dashboard', dashboardRouter);
+app.use('/rules', rulesRouter);
+app.use('/simulate', simulationRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);

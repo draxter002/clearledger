@@ -283,6 +283,7 @@ const sampleAssessment: Prisma.RiskAssessmentCreateManyInput = {
     reason: 'Synthetic high-risk profile reserved for demo and integration testing.',
   },
   ruleVersion: 1,
+  thresholdVersion: 1,
 };
 const sampleCaseId = stableUuid('case', 'seed-risk-41');
 
@@ -321,6 +322,11 @@ async function seed(): Promise<void> {
       await transaction.owner.createMany({ data: owners, skipDuplicates: true });
       await transaction.watchlistEntry.createMany({ data: watchlistEntries, skipDuplicates: true });
       await transaction.rule.createMany({ data: rules, skipDuplicates: true });
+      if ((await transaction.riskThreshold.count()) === 0) {
+        await transaction.riskThreshold.create({
+          data: { version: 1, autoApproveBelow: 30, escalateAt: 70 },
+        });
+      }
       await transaction.riskAssessment.createMany({
         data: [sampleAssessment],
         skipDuplicates: true,
@@ -386,7 +392,7 @@ async function seed(): Promise<void> {
   );
 
   console.info(
-    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, ${rules.length} rules, and a sample high-priority case.`,
+    `Seeded ${businesses.length} synthetic businesses, ${owners.length} owners, ${watchlistEntries.length} watchlist entries, ${demoUsers.length} demo users, ${rules.length} rules, default risk thresholds, and a sample high-priority case.`,
   );
 }
 

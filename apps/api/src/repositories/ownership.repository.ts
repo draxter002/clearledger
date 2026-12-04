@@ -26,6 +26,13 @@ if (queryParts.length !== 2) {
 export class OwnershipRepository {
   constructor(private readonly client: PrismaClient = prisma) {}
 
+  findBusinessSummary(id: string) {
+    return this.client.business.findUnique({
+      where: { id },
+      select: { id: true, legalName: true },
+    });
+  }
+
   findTree(businessId: string): Promise<OwnershipTreeNode[]> {
     const query = Prisma.sql`${Prisma.raw(queryParts[0]!)}${businessId}${Prisma.raw(queryParts[1]!)}`;
     return this.client.$queryRaw<OwnershipTreeNode[]>(query);

@@ -111,6 +111,12 @@ function CaseWorkspace({ caseDetail, canEdit }: { caseDetail: CaseDetail; canEdi
           <a className={styles.backLink} href="/cases">
             ← Case queue
           </a>
+          <a
+            className={styles.backLink}
+            href={`/businesses/${encodeURIComponent(caseDetail.businessId)}/ownership`}
+          >
+            View ownership graph
+          </a>
           <p className={styles.eyebrow}>Case {caseDetail.id.slice(0, 8)}</p>
           <h2>{caseDetail.business.legalName}</h2>
           <p>
@@ -138,7 +144,11 @@ function CaseWorkspace({ caseDetail, canEdit }: { caseDetail: CaseDetail; canEdi
               {caseDetail.riskAssessment && (
                 <div className={styles.score}>
                   <strong>{caseDetail.riskAssessment.totalScore}</strong>
-                  <span>/ 100 · {caseDetail.riskAssessment.decision.replaceAll('_', ' ')}</span>
+                  <span>
+                    / 100 · {caseDetail.riskAssessment.decision.replaceAll('_', ' ')} · rule v
+                    {caseDetail.riskAssessment.ruleVersion} · threshold v
+                    {caseDetail.riskAssessment.thresholdVersion}
+                  </span>
                 </div>
               )}
             </div>

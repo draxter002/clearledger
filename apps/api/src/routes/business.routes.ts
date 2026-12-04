@@ -16,6 +16,7 @@ import {
   saveBusinessDraft,
   submitBusiness,
 } from '../services/business.service.js';
+import { getOwnershipGraph } from '../services/ownership.service.js';
 import { screenAndAssessBusiness } from '../services/screening.service.js';
 
 export const businessRouter = Router();
@@ -39,6 +40,17 @@ businessRouter.post(
   asyncHandler(async (request, response) => {
     const input = businessDraftInputSchema.parse(request.body);
     response.status(201).json(await saveBusinessDraft(input));
+  }),
+);
+
+businessRouter.get(
+  '/:businessId/ownership-graph',
+  requireAuthentication,
+  requireRoles('admin', 'analyst', 'auditor'),
+  validateParams(businessIdParamsSchema),
+  asyncHandler(async (request, response) => {
+    const { businessId } = businessIdParamsSchema.parse(request.params);
+    response.status(200).json(await getOwnershipGraph(businessId));
   }),
 );
 

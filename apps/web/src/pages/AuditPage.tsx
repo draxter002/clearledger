@@ -32,7 +32,7 @@ export function AuditPage() {
       <header className={styles.heading}>
         <p className={styles.eyebrow}>Compliance oversight</p>
         <h2 id="audit-title">Audit log</h2>
-        <p>Immutable history of business and case activity.</p>
+        <p>Immutable history of business, case, and risk-setting changes.</p>
       </header>
 
       <form
@@ -56,6 +56,8 @@ export function AuditPage() {
             <option value="">All records</option>
             <option value="business">Businesses</option>
             <option value="case">Cases</option>
+            <option value="risk_rule">Risk rules</option>
+            <option value="risk_threshold">Risk thresholds</option>
           </select>
         </label>
         <label htmlFor="audit-action">

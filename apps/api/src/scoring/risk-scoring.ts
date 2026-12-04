@@ -2,6 +2,7 @@ import type {
   RiskBreakdown,
   RiskDecision,
   RiskRuleBreakdown,
+  RiskThresholdSettings,
   ScreeningCategory,
 } from '@clearledger/shared';
 
@@ -9,6 +10,12 @@ export const RISK_ENGINE_VERSION = 1;
 export const AUTO_APPROVE_BELOW = 30;
 export const ESCALATE_AT = 70;
 export const HIGH_REVENUE_THRESHOLD_USD = 1_000_000;
+
+const DEFAULT_THRESHOLDS: RiskThresholdSettings = {
+  version: 1,
+  autoApproveBelow: AUTO_APPROVE_BELOW,
+  escalateAt: ESCALATE_AT,
+};
 
 export interface ScoringBusiness {
   legalName: string;
@@ -45,12 +52,14 @@ export interface RiskScoringInput {
   screeningHits: ScoringScreeningHit[];
   rules: ConfiguredRiskRule[];
   asOf: Date;
+  thresholds?: RiskThresholdSettings;
 }
 
 export interface RiskScoringResult {
   totalScore: number;
   decision: RiskDecision;
   ruleVersion: number;
+  thresholdVersion: number;
   breakdown: RiskBreakdown;
 }
 
@@ -392,6 +401,7 @@ function validateRules(rules: ConfiguredRiskRule[]): Map<string, ConfiguredRiskR
 
 export function evaluateRiskScore(input: RiskScoringInput): RiskScoringResult {
   const rulesByName = validateRules(input.rules);
+  const thresholds = input.thresholds ?? DEFAULT_THRESHOLDS;
   const breakdownRules: RiskRuleBreakdown[] = RULES.map(({ name, evaluate }) => {
     const configuredRule = rulesByName.get(name);
     if (!configuredRule) throw new Error(`Missing active risk rule "${name}".`);
@@ -417,25 +427,42 @@ export function evaluateRiskScore(input: RiskScoringInput): RiskScoringResult {
     0,
   );
   const totalScore = Math.max(0, Math.min(100, Math.round(weightedTotal)));
-  const decision = classifyRiskDecision(totalScore);
+  const decision = classifyRiskDecision(totalScore, thresholds);
 
   return {
     totalScore,
     decision,
     ruleVersion: Math.max(...breakdownRules.map((rule) => rule.version)),
+    thresholdVersion: thresholds.version,
     breakdown: {
       engineVersion: RISK_ENGINE_VERSION,
-      thresholds: { autoApproveBelow: AUTO_APPROVE_BELOW, escalateAt: ESCALATE_AT },
+      thresholds,
       rules: breakdownRules,
     },
   };
 }
 
-export function classifyRiskDecision(totalScore: number): RiskDecision {
+export function classifyRiskDecision(
+  totalScore: number,
+  thresholds: RiskThresholdSettings = DEFAULT_THRESHOLDS,
+): RiskDecision {
   if (!Number.isInteger(totalScore) || totalScore < 0 || totalScore > 100) {
     throw new Error('Total risk score must be an integer between 0 and 100.');
   }
-  if (totalScore < AUTO_APPROVE_BELOW) return 'auto_approve';
-  if (totalScore >= ESCALATE_AT) return 'escalate';
+  if (
+    !Number.isInteger(thresholds.version) ||
+    thresholds.version < 1 ||
+    !Number.isInteger(thresholds.autoApproveBelow) ||
+    thresholds.autoApproveBelow < 0 ||
+    thresholds.autoApproveBelow > 99 ||
+    !Number.isInteger(thresholds.escalateAt) ||
+    thresholds.escalateAt < 1 ||
+    thresholds.escalateAt > 100 ||
+    thresholds.autoApproveBelow >= thresholds.escalateAt
+  ) {
+    throw new Error('Risk decision thresholds are invalid.');
+  }
+  if (totalScore < thresholds.autoApproveBelow) return 'auto_approve';
+  if (totalScore >= thresholds.escalateAt) return 'escalate';
   return 'review';
 }

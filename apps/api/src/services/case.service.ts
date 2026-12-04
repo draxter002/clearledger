@@ -124,6 +124,7 @@ function toCaseDetail(record: CaseRecord): CaseDetail {
           decision: sharedDecision[riskAssessment.decision],
           breakdown: riskAssessment.breakdown,
           ruleVersion: riskAssessment.ruleVersion,
+          thresholdVersion: riskAssessment.thresholdVersion,
           createdAt: riskAssessment.createdAt.toISOString(),
         }
       : null,

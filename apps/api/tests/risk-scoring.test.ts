@@ -141,6 +141,16 @@ describe('risk scoring engine', () => {
     expect(classifyRiskDecision(score)).toBe(expectedDecision);
   });
 
+  it('uses the threshold version and boundaries provided for an assessment', () => {
+    const thresholds = { version: 4, autoApproveBelow: 20, escalateAt: 60 };
+    const result = evaluateRiskScore(createInput({ thresholds }));
+
+    expect(result).toMatchObject({ decision: 'auto_approve', thresholdVersion: 4 });
+    expect(result.breakdown.thresholds).toEqual(thresholds);
+    expect(classifyRiskDecision(20, thresholds)).toBe('review');
+    expect(classifyRiskDecision(60, thresholds)).toBe('escalate');
+  });
+
   it('rejects rule weights that do not sum to 100', () => {
     const input = createInput();
     input.rules[0] = { ...input.rules[0]!, weight: 19 };

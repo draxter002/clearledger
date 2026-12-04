@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from './prisma.js';
 
 export interface AuditFilters {
-  entityType?: 'business' | 'case';
+  entityType?: 'business' | 'case' | 'risk_rule' | 'risk_threshold';
   entityId?: string;
   actorId?: string;
   action?: string;

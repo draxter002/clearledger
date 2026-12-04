@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AuthUser, UserRole } from '@clearledger/shared';
 import { ApiError, getCurrentUser } from './api/auth.js';
@@ -12,6 +13,18 @@ import { LoginPage } from './pages/LoginPage.js';
 import styles from './App.module.css';
 import { usePathname } from './router.js';
 
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.js').then((module) => ({ default: module.DashboardPage })),
+);
+const RulesPage = lazy(() =>
+  import('./pages/RulesPage.js').then((module) => ({ default: module.RulesPage })),
+);
+const OwnershipGraphPage = lazy(() =>
+  import('./pages/OwnershipGraphPage.js').then((module) => ({
+    default: module.OwnershipGraphPage,
+  })),
+);
+
 const allRoles: UserRole[] = ['admin', 'analyst', 'auditor'];
 
 const pages = [
@@ -19,8 +32,8 @@ const pages = [
     path: '/dashboard',
     title: 'Overview',
     roles: allRoles,
-    description: 'Your role-based starting point for the ClearLedger workbench.',
-    phase: 'Phase 2 foundation',
+    description: 'Queue health, review throughput, and the latest business risk assessments.',
+    phase: 'Operations snapshot',
   },
   {
     path: '/cases',
@@ -40,8 +53,8 @@ const pages = [
     path: '/rules',
     title: 'Rules',
     roles: ['admin'] as UserRole[],
-    description: 'Manage the risk rules used by the screening workbench.',
-    phase: 'Rule management arrives in Phase 6',
+    description: 'Manage the scoring weights, decision thresholds, and threshold simulations.',
+    phase: 'Risk configuration',
   },
   {
     path: '/audit',
@@ -51,12 +64,6 @@ const pages = [
     phase: 'Immutable audit trail',
   },
 ] as const;
-
-const roleDescriptions: Record<UserRole, string> = {
-  admin: 'Manage workbench settings and oversee compliance operations.',
-  analyst: 'Review business profiles and work assigned cases.',
-  auditor: 'Read-only access to cases and the audit trail.',
-};
 
 function LoadingPage({ message }: { message: string }) {
   return (
@@ -113,19 +120,6 @@ function WorkspacePage({ user, path }: { user: AuthUser; path: string }) {
         <h2 id="workspace-title">{page.title}</h2>
         <p>{page.description}</p>
       </div>
-      {path === '/dashboard' && (
-        <div className={styles.summaryGrid}>
-          <article className={styles.summaryCard}>
-            <span className={styles.cardLabel}>Signed in as</span>
-            <strong>{user.email}</strong>
-          </article>
-          <article className={styles.summaryCard}>
-            <span className={styles.cardLabel}>Your access</span>
-            <strong className={styles.roleValue}>{user.role}</strong>
-            <p>{roleDescriptions[user.role]}</p>
-          </article>
-        </div>
-      )}
       {user.role === 'auditor' && path !== '/dashboard' && (
         <p className={styles.readOnlyNotice} role="note">
           Auditor access is read-only.
@@ -168,14 +162,20 @@ export default function App() {
 
   const user = sessionQuery.data;
   const businessDraftMatch = pathname.match(/^\/businesses\/([^/]+)$/);
+  const ownershipGraphMatch = pathname.match(/^\/businesses\/([^/]+)\/ownership$/);
   const caseDetailMatch = pathname.match(/^\/cases\/([^/]+)$/);
   const isBusinessRoute =
-    pathname === '/businesses' || pathname === '/businesses/new' || businessDraftMatch !== null;
-  const isRestrictedBusinessRoute = isBusinessRoute && user.role === 'auditor';
+    pathname === '/businesses' ||
+    pathname === '/businesses/new' ||
+    businessDraftMatch !== null ||
+    ownershipGraphMatch !== null;
+  const isRestrictedBusinessRoute =
+    isBusinessRoute && user.role === 'auditor' && ownershipGraphMatch === null;
   const activePage = pages.find((page) => page.path === pathname);
   const activePath = isBusinessRoute ? '/businesses' : caseDetailMatch ? '/cases' : pathname;
-  const title =
-    pathname === '/businesses/new' || businessDraftMatch
+  const title = ownershipGraphMatch
+    ? 'Ownership graph'
+    : pathname === '/businesses/new' || businessDraftMatch
       ? 'Business onboarding'
       : caseDetailMatch
         ? 'Case details'
@@ -185,6 +185,14 @@ export default function App() {
     <AppShell activePath={activePath} title={title} user={user}>
       {isRestrictedBusinessRoute ? (
         <WorkspacePage path="/businesses" user={user} />
+      ) : ownershipGraphMatch ? (
+        <Suspense fallback={<p role="status">Loading ownership graph…</p>}>
+          <OwnershipGraphPage businessId={ownershipGraphMatch[1]!} />
+        </Suspense>
+      ) : pathname === '/dashboard' ? (
+        <Suspense fallback={<p role="status">Loading dashboard…</p>}>
+          <DashboardPage />
+        </Suspense>
       ) : pathname === '/businesses' ? (
         <BusinessesPage />
       ) : pathname === '/businesses/new' ? (
@@ -193,6 +201,10 @@ export default function App() {
         <BusinessOnboardingPage businessId={businessDraftMatch[1]} />
       ) : pathname === '/cases' ? (
         <CasesPage />
+      ) : pathname === '/rules' && user.role === 'admin' ? (
+        <Suspense fallback={<p role="status">Loading risk settings…</p>}>
+          <RulesPage />
+        </Suspense>
       ) : caseDetailMatch ? (
         <CaseDetailPage caseId={caseDetailMatch[1]} role={user.role} />
       ) : pathname === '/audit' && (user.role === 'admin' || user.role === 'auditor') ? (

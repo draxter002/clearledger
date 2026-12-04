@@ -83,12 +83,20 @@ export async function screenAndAssessBusiness(
   actorId?: string,
   repository = new ScreeningRepository(),
 ) {
-  const [business, rules, watchlistEntries] = await Promise.all([
+  const [business, rules, thresholds, watchlistEntries] = await Promise.all([
     repository.findBusinessContext(businessId),
     repository.findActiveRules(),
+    repository.findCurrentThresholds(),
     repository.findWatchlistEntries(),
   ]);
   if (!business) throw new AppError(404, 'business_not_found', 'Business not found');
+  if (!thresholds) {
+    throw new AppError(
+      503,
+      'risk_thresholds_unavailable',
+      'Risk thresholds have not been initialized',
+    );
+  }
 
   const subjects: ScreeningSubject[] = [
     { name: business.legalName, country: business.country.trim() },
@@ -117,6 +125,11 @@ export async function screenAndAssessBusiness(
     screeningHits: matches,
     rules: configuredRules,
     asOf: new Date(),
+    thresholds: {
+      version: thresholds.version,
+      autoApproveBelow: thresholds.autoApproveBelow,
+      escalateAt: thresholds.escalateAt,
+    },
   });
   const runType = business.screeningRuns.length === 0 ? 'initial' : 'manual';
 

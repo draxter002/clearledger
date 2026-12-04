@@ -1,0 +1,64 @@
+.canvas {
+  width: 100%;
+  height: min(68vh, 48rem);
+  min-height: 28rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.node {
+  display: grid;
+  gap: var(--space-1);
+  width: 13rem;
+  padding: var(--space-3);
+  border: 1px solid #47716d;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 18%);
+}
+
+.node strong {
+  overflow-wrap: anywhere;
+}
+
+.node span {
+  color: var(--color-muted);
+  font-size: var(--font-size-xs);
+}
+
+.businessNode {
+  border-color: var(--color-amber);
+  background: #2b302b;
+}
+
+.businessNode span {
+  color: var(--color-amber);
+}
+
+.node .depth {
+  color: var(--color-teal);
+}
+
+.canvas :global(.react-flow__controls button) {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  fill: var(--color-text);
+}
+
+.canvas :global(.react-flow__edge-textbg) {
+  fill: var(--color-surface);
+}
+
+.canvas :global(.react-flow__attribution) {
+  background: rgb(16 25 28 / 80%);
+}
+
+@media (max-width: 640px) {
+  .canvas {
+    height: 60vh;
+    min-height: 24rem;
+  }
+}

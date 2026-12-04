@@ -33,6 +33,13 @@ export class ScreeningRepository {
     });
   }
 
+  findCurrentThresholds() {
+    return this.client.riskThreshold.findFirst({
+      where: { active: true },
+      orderBy: { version: 'desc' },
+    });
+  }
+
   findWatchlistEntries() {
     return this.client.watchlistEntry.findMany({
       orderBy: [{ normalizedName: 'asc' }, { id: 'asc' }],
@@ -89,6 +96,7 @@ export class ScreeningRepository {
           decision: prismaDecision[assessment.decision],
           breakdown,
           ruleVersion: assessment.ruleVersion,
+          thresholdVersion: assessment.thresholdVersion,
         },
       });
 

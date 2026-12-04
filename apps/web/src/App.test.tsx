@@ -51,14 +51,28 @@ describe('App', () => {
   it('renders only the navigation allowed for the current role', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        response(200, {
-          user: {
-            id: '550e8400-e29b-41d4-a716-446655440000',
-            email: 'auditor@clearledger.test',
-            role: 'auditor',
-          },
-        }),
+      vi.fn().mockImplementation((path: string) =>
+        path === '/api/dashboard/stats'
+          ? response(200, {
+              queueDepth: 0,
+              casesByStatus: {
+                open: 0,
+                in_review: 0,
+                awaiting_information: 0,
+                escalated: 0,
+                resolved: 0,
+                closed: 0,
+              },
+              averageReviewHours: null,
+              riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
+            })
+          : response(200, {
+              user: {
+                id: '550e8400-e29b-41d4-a716-446655440000',
+                email: 'auditor@clearledger.test',
+                role: 'auditor',
+              },
+            }),
       ),
     );
 
@@ -68,7 +82,7 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Audit trail' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Businesses' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Rules' })).not.toBeInTheDocument();
-    expect(screen.getByText('Read-only access to cases and the audit trail.')).toBeInTheDocument();
+    expect(await screen.findByText('Cases awaiting a decision')).toBeInTheDocument();
   });
 
   it('shows an access-denied state when a role opens a restricted route directly', async () => {
@@ -103,6 +117,22 @@ describe('App', () => {
 
       if (path === '/auth/providers') {
         return response(200, { google: false });
+      }
+
+      if (path === '/api/dashboard/stats') {
+        return response(200, {
+          queueDepth: 0,
+          casesByStatus: {
+            open: 0,
+            in_review: 0,
+            awaiting_information: 0,
+            escalated: 0,
+            resolved: 0,
+            closed: 0,
+          },
+          averageReviewHours: null,
+          riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
+        });
       }
 
       return response(200, {
@@ -158,6 +188,22 @@ describe('App', () => {
 
       if (path === '/auth/google/register') {
         return response(201, { user });
+      }
+
+      if (path === '/api/dashboard/stats') {
+        return response(200, {
+          queueDepth: 0,
+          casesByStatus: {
+            open: 0,
+            in_review: 0,
+            awaiting_information: 0,
+            escalated: 0,
+            resolved: 0,
+            closed: 0,
+          },
+          averageReviewHours: null,
+          riskDistribution: { auto_approve: 0, review: 0, escalate: 0 },
+        });
       }
 
       return response(200, { user });
